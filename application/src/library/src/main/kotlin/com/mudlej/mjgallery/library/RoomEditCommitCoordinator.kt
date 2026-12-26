@@ -26,6 +26,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
@@ -211,9 +212,27 @@ internal class RoomEditCommitCoordinator @Inject constructor(
             transition(row, DiagnosticOperationPhase.VERIFYING, DiagnosticOperationTransition.ADVANCED)
             when (val verified = storage.verify(row, row.staged, generation)) {
                 is Either.Right -> done(row)
-                is Either.Left -> if (verified.value == EditCommitFailure.VERIFY_FAILED) park(row, verified.value) else external(row, verified.value)
+                is Either.Left -> if (verified.value == EditCommitFailure.VERIFY_FAILED) park(row, verified.value) else conclude(row, verified.value)
             }
         }
+    }
+
+    private suspend fun conclude(row: EditCommitEntity, reason: EditCommitFailure) {
+        repeat(CONCLUDE_ATTEMPTS) {
+            val state = storage.providerState(row)
+            if (state is Either.Right) {
+                val current = state.value ?: return park(row, EditCommitFailure.SOURCE_UNAVAILABLE)
+                if (current.digest != row.staged) return park(row, EditCommitFailure.VERIFY_FAILED, current.generation)
+                return when (val verified = storage.verify(row, row.staged)) {
+                    is Either.Right -> done(row)
+                    is Either.Left -> park(row, verified.value, current.generation)
+                }
+            }
+            val failure = (state as Either.Left).value
+            if (failure != EditCommitFailure.PROVIDER_FAILED) return park(row, failure)
+            delay(CONCLUDE_POLL_MILLIS)
+        }
+        park(row, reason)
     }
 
     private suspend fun rollback(failed: EditCommitEntity, reason: EditCommitFailure) {
@@ -449,6 +468,8 @@ internal class RoomEditCommitCoordinator @Inject constructor(
     private companion object {
         const val COPY_VOLUME = EDIT_COPY_VOLUME
         const val SPACE_MARGIN = 32L * 1024 * 1024
+        const val CONCLUDE_ATTEMPTS = 10
+        const val CONCLUDE_POLL_MILLIS = 1_000L
         const val DAY_MILLIS = 24L * 60 * 60 * 1000
         val UNSETTLED = setOf(EditStep.WRITING, EditStep.VERIFYING, EditStep.RESTORING)
         val RESTORABLE = UNSETTLED + EditStep.NEEDS_RESTORE

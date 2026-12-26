@@ -42,8 +42,9 @@ internal object VideoEditedItems {
         val placed = clip?.let {
             val lead = plan.outputUs((it.soundUs ?: it.startUs) - it.startUs)
             val length = plan.outputUs((it.endUs ?: sourceEndUs) - it.startUs)
-            if (it.offsetUs == 0L) VideoPartSound(0, length - lead) else VideoPartSound(lead, length)
-        }
+            if (it.offsetUs == 0L && lead < length) VideoPartSound(0, length - lead) else VideoPartSound(lead, length)
+        } ?: plan.timing?.soundFromUs?.takeIf { it > 0 && plan.audio == VideoAudioMode.TRANSCODED && plan.clips.isEmpty() }
+            ?.let { VideoPartSound(0, plan.rangeUs - it) }
         val audio: List<AudioProcessor> = listOfNotNull(placed) + plan.gain?.let { listOf(VolumeProcessor(it)) }.orEmpty()
         return EditedMediaItem.Builder(item)
             .setRemoveAudio(plan.audio == VideoAudioMode.REMOVED)

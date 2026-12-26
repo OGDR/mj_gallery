@@ -41,7 +41,7 @@ internal object VideoSampleCheck {
         }
         if (expected.isEmpty()) return samples
         val join = joinUs?.takeIf { ran == VideoPictures.JOINED }?.let { at -> expected.indexOfFirst { it >= at } }?.takeIf { it >= 0 } ?: 0
-        decode(file, samples, expected[minOf(expected.lastIndex, join + LEADING_FRAMES)])
+        decode(file, samples, Long.MIN_VALUE, expected[minOf(expected.lastIndex, join + LEADING_FRAMES)])
         return samples
     }
 
@@ -76,8 +76,9 @@ internal object VideoSampleCheck {
         }
     }
 
-    private fun decode(file: File, samples: List<WrittenSample>, throughUs: Long) {
-        val wanted = samples.map { it.timeUs }.filter { it <= throughUs }.toMutableSet()
+    fun decode(file: File, samples: List<WrittenSample>, fromUs: Long, throughUs: Long) {
+        val wanted = samples.map { it.timeUs }.filter { it in fromUs..throughUs }.toMutableSet()
+        val unfed = wanted.toMutableSet()
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         val texture = SurfaceTexture(false)
@@ -87,6 +88,7 @@ internal object VideoSampleCheck {
             val track = (0 until extractor.trackCount).first { extractor.getTrackFormat(it).mime().startsWith("video/") }
             val format = extractor.getTrackFormat(track)
             extractor.selectTrack(track)
+            if (fromUs > 0) extractor.seekTo(fromUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             val name = MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(format)
             codec = (if (name != null) MediaCodec.createByCodecName(name) else MediaCodec.createDecoderByType(format.mime())).apply {
                 configure(format, surface, null, 0)
@@ -100,10 +102,11 @@ internal object VideoSampleCheck {
                     val input = codec.dequeueInputBuffer(TIMEOUT_US)
                     if (input >= 0) {
                         val size = extractor.readSampleData(checkNotNull(codec.getInputBuffer(input)), 0)
-                        if (size < 0 || extractor.sampleTime > throughUs + 30 * TIMEOUT_US) {
+                        if (size < 0 || unfed.isEmpty()) {
                             codec.queueInputBuffer(input, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
                         } else {
+                            unfed -= extractor.sampleTime
                             codec.queueInputBuffer(input, 0, size, extractor.sampleTime, 0)
                             extractor.advance()
                         }

@@ -192,6 +192,41 @@ class EditCommitDeviceTest {
         assertTrue(File(context.noBackupFilesDir, "edit-commit").list().isNullOrEmpty())
     }
 
+    private suspend fun indexStaysBehind(tile: MediaTile) {
+        val behind = checkNotNull((media.queryExact(tile.key) as Either.Right).value)
+        val late = object : MediaStoreGateway by media {
+            override suspend fun queryExact(key: MediaKey) = Either.Right(behind)
+        }
+        val authority = MutationAuthority(fixture.database, fixture.permission, fixture.volumes, late, fixture.gates)
+        storage = AndroidEditStorage(context, authority, late, fixture.volumes, fixture.permission, fixture.gates,
+            fixture.database, Dispatchers.IO)
+    }
+
+    @Test fun replaceFinishesFromTheFileWhenTheIndexStaysBehind() = runBlocking {
+        val original = jpeg(0xff336699.toInt(), 64)
+        val uri = insert("mj-edit-late-$token.jpg", "image/jpeg", original, MediaKind.IMAGE)
+        val tile = source(uri, MediaKind.IMAGE)
+        indexStaysBehind(tile)
+        val edited = jpeg(0xff119944.toInt(), 80)
+        val done = run(coordinator(), request(tile, EditCommitMode.REPLACE, edited))
+        assertEquals(done.failure?.name, EditCommitPhase.DONE, done.phase)
+        assertArrayEquals(edited, read(uri))
+        assertTrue(File(context.noBackupFilesDir, "edit-commit").list().isNullOrEmpty())
+    }
+
+    @Test fun aReplacementWithoutMetadataDropsTheCachedCaptureDateWhenTheIndexStaysBehind() = runBlocking {
+        val uri = insert("mj-edit-late-plain-$token.jpg", "image/jpeg", jpeg(0xff336699.toInt(), 64), MediaKind.IMAGE)
+        val tile = source(uri, MediaKind.IMAGE)
+        fixture.database.captureDateDao().upsert(listOf(CaptureDateEntity(tile.key.volumeName, MediaKind.IMAGE, tile.key.mediaStoreId,
+            1, tile.size, 1_593_824_400_000L, false, 10_800)))
+        indexStaysBehind(tile)
+        val edited = plain(0xff119944.toInt(), 80)
+        val done = run(coordinator(), request(tile, EditCommitMode.REPLACE, edited, metadata = EditMetadataPolicy.REMOVE))
+        assertEquals(done.failure?.name, EditCommitPhase.DONE, done.phase)
+        assertArrayEquals(edited, read(uri))
+        assertNull(fixture.database.captureDateDao().find(tile.key.volumeName, MediaKind.IMAGE, tile.key.mediaStoreId))
+    }
+
     @Test fun aStagedFileWhoseDigestDoesNotMatchFailsAndKeepsTheOriginal() = runBlocking {
         val original = jpeg(0xff336699.toInt(), 64)
         val uri = insert("mj-edit-wrong-$token.jpg", "image/jpeg", original, MediaKind.IMAGE)

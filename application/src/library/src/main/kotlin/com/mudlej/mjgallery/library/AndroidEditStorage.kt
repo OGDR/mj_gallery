@@ -305,7 +305,18 @@ internal class AndroidEditStorage @Inject constructor(
             }
             delay(VERIFY_POLL_MILLIS)
         }
-        Either.Left(EditCommitFailure.PROVIDER_FAILED)
+        landed(row, expected)
+    }
+
+    private suspend fun landed(row: EditCommitEntity, expected: EditDigest): Either<EditCommitFailure, Unit> {
+        val read = exact.stable(row.key, row.originalVersion)
+        if (read is Either.Left) return Either.Left(read.value.edit())
+        val current = (read as Either.Right).value ?: return Either.Left(EditCommitFailure.SOURCE_UNAVAILABLE)
+        if (current.isPending || current.isTrashed || providerBytes(row.key.shareUri()) != expected) {
+            return Either.Left(EditCommitFailure.VERIFY_FAILED)
+        }
+        carryCaptureDate(row, row.key.shareUri(), current.copy(size = expected.bytes))
+        return Either.Right(Unit)
     }
 
     override suspend fun writeConsent(key: MediaKey): Either<EditCommitFailure, IntentSender> = withContext(io) {

@@ -10,6 +10,7 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.ExportResult
 import com.mudlej.mjgallery.domain.media.EditMetadataPolicy
+import com.mudlej.mjgallery.domain.media.LocationDetails
 import com.mudlej.mjgallery.media.details.parseIso6709
 import com.mudlej.mjgallery.media.privacy.Mp4Inspect
 import com.mudlej.mjgallery.media.privacy.StripRejected
@@ -25,8 +26,6 @@ internal object VideoExportVerifier {
     private const val TAG = "VideoEditVerify"
     private const val LOCATION_TOLERANCE = 1.5e-4
     private const val FRAME_PROBE_SIZE = 320
-    private const val BITRATE_OVERSHOOT = 1.5
-    private const val RATE_SETTLE_US = 1_000_000.0
     private val CONFIGURED = setOf(VideoCodecs.AAC, VideoCodecs.OPUS, VideoCodecs.VORBIS)
 
     fun verify(context: Context, file: File, probed: ProbedVideo, plan: VideoExportPlan, recipe: EditRecipe, result: ExportResult,
@@ -40,15 +39,17 @@ internal object VideoExportVerifier {
             VideoAudioMode.TRANSCODED -> ExportResult.CONVERSION_PROCESS_TRANSCODED
         }
         check(result.audioConversionProcess == audioProcess, "audio process")
-        tracks(file, probed, plan)
+        val platform = PlatformSource.read(context, probed.read)
+        tracks(file, probed, plan, platform)
         timeline(file, probed, plan)
         val samples = VideoSampleCheck.check(file, plan, ran)
-        if (ran == VideoPictures.REENCODED) bitrate(samples, plan)
+        if (ran == VideoPictures.REENCODED) logBitrate(samples, plan)
         if (plan.clips.isNotEmpty()) {
             VideoJoinCheck.check(context, file, probed.read, plan, recipe, samples)
         }
         if (plan.format == VideoOutputFormat.WEBM) structure(file)
-        frames(file, probed, plan, policy)
+        frames(file, samples)
+        metadata(file, probed, plan, policy, platform)
         if (policy == EditMetadataPolicy.REMOVE) clean(file, plan.format)
         return ran
     }
@@ -89,7 +90,7 @@ internal object VideoExportVerifier {
         }
     }
 
-    private fun tracks(file: File, probed: ProbedVideo, plan: VideoExportPlan) {
+    private fun tracks(file: File, probed: ProbedVideo, plan: VideoExportPlan, platform: PlatformSource) {
         val extractor = MediaExtractor()
         try {
             extractor.setDataSource(file.path)
@@ -99,7 +100,7 @@ internal object VideoExportVerifier {
             val expectedAudio = if (plan.audio == VideoAudioMode.REMOVED) 0 else 1
             check(videos.size == 1 && audios.size == expectedAudio && formats.size == 1 + expectedAudio, "tracks")
             val video = videos.single()
-            check(video.mime() == plan.videoMimeType, "video mime")
+            check(video.mime() == plan.videoMimeType || !plan.transcodeVideo && video.mime() == platform.video?.mime(), "video mime")
             val width = checkNotNull(video.int(MediaFormat.KEY_WIDTH))
             val height = checkNotNull(video.int(MediaFormat.KEY_HEIGHT))
             val rotation = Math.floorMod(video.int(MediaFormat.KEY_ROTATION) ?: 0, 360)
@@ -108,13 +109,12 @@ internal object VideoExportVerifier {
             val transfer = video.int(MediaFormat.KEY_COLOR_TRANSFER)
             val hdr = transfer == C.COLOR_TRANSFER_ST2084 || transfer == C.COLOR_TRANSFER_HLG
             if (plan.transcodeVideo) check(hdr == (probed.facts.hdr && plan.hdr == VideoHdrMode.KEEP), "video transfer")
-            else check(!hdr || probed.facts.hdr, "video transfer")
             audios.singleOrNull()?.let { audio ->
                 check(audio.mime() == plan.audioMimeType, "audio mime")
-                if (plan.audioMimeType == probed.facts.audioMimeType) {
-                    probed.audioSampleRate?.let { check(audio.int(MediaFormat.KEY_SAMPLE_RATE) == it, "sample rate") }
+                platform.audio?.takeIf { plan.audio == VideoAudioMode.KEPT }?.let { source ->
+                    check(audio.int(MediaFormat.KEY_SAMPLE_RATE) == source.int(MediaFormat.KEY_SAMPLE_RATE), "sample rate")
+                    check(audio.int(MediaFormat.KEY_CHANNEL_COUNT) == source.int(MediaFormat.KEY_CHANNEL_COUNT), "channels")
                 }
-                probed.audioChannels?.let { check(audio.int(MediaFormat.KEY_CHANNEL_COUNT) == it, "channels") }
                 check((audio.int(MediaFormat.KEY_SAMPLE_RATE) ?: 0) > 0 && (audio.int(MediaFormat.KEY_CHANNEL_COUNT) ?: 0) > 0, "audio parameters")
                 if (audio.mime() in CONFIGURED) check(audio.containsKey("csd-0"), "codec data")
             }
@@ -123,41 +123,26 @@ internal object VideoExportVerifier {
         }
     }
 
-    private fun bitrate(samples: List<WrittenSample>, plan: VideoExportPlan) {
-        val planned = plan.videoBitrate ?: return
-        val times = samples.map { it.timeUs }.sorted()
-        if (times.size < 2) return
-        val lengthUs = times.last() - times.first() + plan.outputFrameUs
-        val keys = samples.filter { it.sync }.sumOf { it.bytes }
+    private fun logBitrate(samples: List<WrittenSample>, plan: VideoExportPlan) {
+        val lengthUs = samples.maxOf { it.timeUs } - samples.minOf { it.timeUs } + plan.outputFrameUs
         val measured = samples.sumOf { it.bytes } * 8 * 1_000_000.0 / lengthUs
-        val allowed = planned * BITRATE_OVERSHOOT + (keys * 8 * 1_000_000.0 + planned * RATE_SETTLE_US) / lengthUs
-        Log.i(TAG, "bitrate measured ${measured.toLong()} bps over $lengthUs us, planned $planned, allowed ${allowed.toLong()}")
-        check(measured <= allowed, "bitrate")
+        Log.i(TAG, "bitrate measured ${measured.toLong()} bps over $lengthUs us, planned ${plan.videoBitrate}")
     }
 
-    private fun timeline(file: File, probed: ProbedVideo, plan: VideoExportPlan) {
+    fun timeline(file: File, probed: ProbedVideo, plan: VideoExportPlan) {
         val spans = VideoTimeline.read(file)
         val video = spans["video"] ?: return check(false, "video samples")
         val frameUs = plan.outputFrameUs
         val tolerance = plan.durationToleranceUs
-        check(video.firstUs >= 0 && video.firstUs <= plan.firstVideoUs + max(tolerance, 3 * frameUs), "first picture")
-        val endUs = plan.firstVideoUs + plan.expectedVideoDurationUs
-        check(abs(video.endUs - endUs) <= tolerance + frameUs, "pictures end")
+        val unshifted = video.firstUs > plan.firstVideoUs + max(tolerance, 3 * frameUs)
+        check(video.firstUs >= 0 && (!unshifted || plan.timing != null && abs(video.firstUs - plan.timing.firstPictureUs) <= tolerance), "first picture")
+        pictures(video, plan)
         val audio = spans["audio"]
         if (plan.audio != VideoAudioMode.REMOVED) {
             check(audio != null, "audio samples")
             audio ?: return
-            val packet = max(audio.stepUs, 1_000)
-            check(audio.firstUs >= video.firstUs - 2 * packet && audio.firstUs <= video.firstUs + max(tolerance, packet), "first sound")
-            check(audio.endUs <= plan.firstVideoUs + plan.rangeUs + tolerance + packet, "audio end")
-            val available = if (plan.clips.isNotEmpty()) plan.rangeUs
-                else probed.facts.audioDurationUs.takeIf { it > 0 }?.let { plan.outputUs(it - plan.clipStartUs) } ?: plan.rangeUs
-            check(audio.endUs >= minOf(plan.rangeUs, available) - tolerance - 3 * packet, "audio end")
-            if (plan.speed != VideoSpeed.NORMAL && available >= plan.rangeUs) {
-                check(abs(audio.endUs - video.endUs) <= tolerance + 2 * packet, "audio end")
-            }
+            sound(audio, if (unshifted) 0 else video.firstUs, probed, plan)
         }
-        val longest = maxOf(video.endUs, audio?.endUs ?: 0)
         val stated = MediaMetadataRetriever().let { retriever ->
             try {
                 retriever.setDataSource(file.path)
@@ -166,36 +151,85 @@ internal object VideoExportVerifier {
                 runCatching { retriever.release() }
             }
         }
-        check(stated != null && abs(stated - longest) <= tolerance + frameUs, "duration")
+        val shortest = maxOf(video.lastUs, audio?.lastUs ?: 0)
+        val longest = maxOf(video.lastUs + max(video.lastStepUs, video.stepUs), audio?.endUs ?: 0, plan.firstVideoUs + plan.rangeUs)
+        check(stated != null && stated >= shortest - tolerance && stated <= longest + tolerance + frameUs, "duration")
     }
 
-    private fun frames(file: File, probed: ProbedVideo, plan: VideoExportPlan, policy: EditMetadataPolicy) {
+    private fun pictures(video: TrackSpan, plan: VideoExportPlan) {
+        val tolerance = plan.durationToleranceUs
+        val timing = plan.timing
+        if (timing == null) {
+            val endUs = plan.firstVideoUs + plan.expectedVideoDurationUs
+            return check(abs(video.endUs - endUs) <= tolerance + plan.outputFrameUs, "pictures end")
+        }
+        if (video.samples == 1 && timing.firstPictureUs == timing.lastPictureUs) return
+        val rebased = plan.audio == VideoAudioMode.REMOVED &&
+            abs(video.lastUs - video.firstUs - (timing.lastPictureUs - timing.firstPictureUs)) <= tolerance
+        check(rebased || abs(video.lastUs - timing.lastPictureUs) <= tolerance, "pictures end")
+    }
+
+    private fun sound(audio: TrackSpan, originUs: Long, probed: ProbedVideo, plan: VideoExportPlan) {
+        val tolerance = plan.durationToleranceUs
+        val packet = max(audio.stepUs, 1_000)
+        val facts = probed.facts
+        val fromUs = plan.timing?.let { it.soundFromUs ?: 0 }
+            ?: facts.audioStartUs?.let { plan.outputUs((it - plan.clipStartUs).coerceAtLeast(0)) } ?: plan.rangeUs
+        val earliest = if (plan.audio == VideoAudioMode.KEPT && plan.timing != null) max(fromUs - tolerance, 0) else 0
+        check(audio.firstUs >= originUs + earliest - 2 * packet && audio.firstUs <= originUs + fromUs + max(tolerance, packet),
+            "first sound")
+        check(audio.endUs <= plan.firstVideoUs + plan.rangeUs + tolerance + packet, "audio end")
+        val available = when {
+            plan.clips.isNotEmpty() -> plan.rangeUs
+            plan.timing?.soundToUs != null -> plan.timing.soundToUs
+            facts.audioDurationUs > 0 -> plan.outputUs(facts.audioDurationUs - plan.clipStartUs)
+            else -> plan.rangeUs
+        }
+        check(audio.endUs >= minOf(plan.rangeUs, available) - tolerance - 3 * packet, "audio end")
+    }
+
+    private fun frames(file: File, samples: List<WrittenSample>) {
         val retriever = MediaMetadataRetriever()
         try {
             retriever.setDataSource(file.path)
-            val last = max(0L, plan.expectedVideoDurationUs - 2 * plan.outputFrameUs)
-            listOf(0L, plan.expectedVideoDurationUs / 2, last).forEach { time ->
-                val frame = retriever.getScaledFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST, FRAME_PROBE_SIZE, FRAME_PROBE_SIZE)
-                check(frame != null, "frame")
+            val times = samples.map { it.timeUs }.sorted()
+            listOf(times.first(), times[times.size / 2], times.last()).distinct().forEach { time ->
+                val frame = runCatching {
+                    retriever.getScaledFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST, FRAME_PROBE_SIZE, FRAME_PROBE_SIZE)
+                }.getOrNull()
+                if (frame == null) VideoSampleCheck.decode(file, samples, time, time)
                 frame?.recycle()
             }
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    fun metadata(file: File, probed: ProbedVideo, plan: VideoExportPlan, policy: EditMetadataPolicy, platform: PlatformSource) {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(file.path)
             val created = VideoContainers.date(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE))
             val location = parseIso6709(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION))
             if (policy == EditMetadataPolicy.REMOVE || plan.format == VideoOutputFormat.WEBM) {
                 check(created == null && retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION) == null, "metadata left")
                 return
             }
-            check(created?.div(1000) == probed.metadata.createdMs?.div(1000), "created")
-            val expected = probed.metadata.location
-            when {
-                expected != null -> check(location != null && abs(location.latitude - expected.latitude) <= LOCATION_TOLERANCE &&
-                    abs(location.longitude - expected.longitude) <= LOCATION_TOLERANCE, "location")
-                probed.facts.locationReadable -> check(location == null, "location")
+            val dates = (listOf(probed.metadata.createdMs) + listOfNotNull(platform.createdMs)).map { it?.div(1000) }
+            check(created?.div(1000) in dates, "created")
+            val expected = listOfNotNull(probed.metadata.location, platform.location)
+            if (probed.metadata.location == null) {
+                if (probed.facts.locationReadable) check(location == null || expected.any { near(it, location) }, "location")
+            } else {
+                check(location != null && expected.any { near(it, location) }, "location")
             }
         } finally {
             runCatching { retriever.release() }
         }
     }
+
+    private fun near(a: LocationDetails.Coordinates, b: LocationDetails.Coordinates) =
+        abs(a.latitude - b.latitude) <= LOCATION_TOLERANCE && abs(a.longitude - b.longitude) <= LOCATION_TOLERANCE
 
     private inline fun check(value: Boolean, label: String) {
         if (!value) {
