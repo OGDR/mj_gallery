@@ -23,6 +23,8 @@ import androidx.media3.transformer.DefaultDecoderFactory
 internal object VideoSources {
     val SEARCHED = setOf(VideoExtraction.MP2T, VideoExtraction.MP2P)
 
+    fun stallLimitMs(defaultMs: Long, startsUs: List<Long>): Long = defaultMs + (startsUs.maxOrNull() ?: 0L).coerceAtLeast(0) / 1000
+
     fun fromStart(context: Context): AssetLoader.Factory {
         val extractors = ExtractorsFactory { VideoExtraction.extractors().map(::FromStart).toTypedArray() }
         val sources = DefaultMediaSourceFactory(context, extractors).setEnableClippingInMediaPeriod(true)

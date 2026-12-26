@@ -278,7 +278,11 @@ internal class VideoEditCore(private val context: Context, private val fastStart
             .setUsePlatformDiagnostics(false)
             .addListener(listener)
             .apply {
-                if (fromStart(probed, plan)) setAssetLoaderFactory(VideoSources.fromStart(context))
+                if (fromStart(probed, plan)) {
+                    setAssetLoaderFactory(VideoSources.fromStart(context))
+                    setMaxDelayBetweenMuxerSamplesMs(VideoSources.stallLimitMs(Transformer.DEFAULT_MAX_DELAY_BETWEEN_MUXER_SAMPLES_MS,
+                        plan.clips.map { it.startUs } + plan.clipStartUs))
+                }
                 if (plan.videoMimeType != probed.facts.videoMimeType) setVideoMimeType(plan.videoMimeType)
                 plan.audioMimeType?.let { if (it != probed.facts.audioMimeType) setAudioMimeType(it) }
             }
