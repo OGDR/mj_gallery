@@ -4,6 +4,7 @@ import android.media.MediaCodecInfo
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mudlej.mjgallery.domain.media.EditMetadataPolicy
 import java.io.File
 import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
@@ -132,7 +133,66 @@ class VideoRecordedTimingTest {
         assertEquals("sound too long", true, refused(clip("long", soundUs = 3_700_000)))
         assertEquals("no sound", true, refused(fixtures.clip("none.mp4", 320, 180, frames = 90, audio = false)))
         assertEquals("pictures cut short", true, refused(fixtures.clip("few.mp4", 320, 180, frames = 60, soundUs = 3_000_000)))
+        assertEquals("only the first picture", true, refused(fixtures.clip("one.mp4", 320, 180, frames = 1, soundUs = 3_000_000)))
         assertEquals("pictures too slow", true, refused(clip("slow") { it * 40_000L }))
+    }
+
+    @Test fun aCutThatKeepsOnePictureSaves() = runBlocking {
+        for (source in listOf(clip("one-early") { steady(it) + if (it >= 1) 700_000 else 0 }, clip("one-late") { steady(it) + 480_000 })) {
+            val uri = fixtures.uri(source)
+            val facts = core.probe(uri, null).value().facts
+            val recipe = EditRecipe(EditCrop(0, 0, facts.width, facts.height), EditOrientation(1), video = VideoEdit(0, 500))
+            repeat(6) {
+                val staged = core.export(uri, null, recipe).value()
+                assertEquals(source.name, 1, VideoSampleCheck.walk(staged.file).size)
+                core.discard(staged.file)
+            }
+        }
+    }
+
+    @Test fun aResultWithoutTheKnownDateIsRefused() = runBlocking {
+        val source = fixtures.clip("dated.mp4", 320, 180, frames = 30, createdUtcSeconds = 1_600_000_000)
+        val uri = fixtures.uri(source)
+        val probed = core.probe(uri, null).value()
+        assertEquals(1_600_000_000L, probed.metadata.createdMs?.div(1000))
+        val recipe = EditRecipe(EditCrop(0, 0, 320, 180), EditOrientation(1), video = VideoEdit(0, probed.facts.durationMs))
+        val plan = VideoExportPlanner.plan(probed.facts, recipe).value()
+        val undated = core.export(uri, null, recipe, policy = EditMetadataPolicy.REMOVE).value().file
+        fun refused(file: File) = try {
+            VideoExportVerifier.metadata(file, probed, plan, EditMetadataPolicy.KEEP, PlatformSource(null, null, null, null))
+            false
+        } catch (refusal: Refusal) {
+            assertEquals(EditFailure.VERIFY_FAILED, refusal.error.failure)
+            true
+        }
+        assertEquals(false, refused(source))
+        assertEquals(true, refused(undated))
+    }
+
+    @Test fun aKeptPartWithAPictureThatDoesNotDecodeIsRefused() = runBlocking {
+        val source = clip("parts")
+        val uri = fixtures.uri(source)
+        val facts = core.probe(uri, null).value().facts
+        val times = checkNotNull(VideoSourceProbe.sampleTimes(context, uri))
+        val recipe = EditRecipe(EditCrop(0, 0, 320, 180), EditOrientation(),
+            video = VideoEdit(listOf(VideoRange(0, 1000), VideoRange(1800, facts.durationMs))))
+        val plan = VideoExportPlanner.plan(facts, recipe, pictures = times.pictures, sounds = times.sounds).value()
+        val file = core.export(uri, null, recipe).value().file
+        fun refused() = try {
+            VideoJoinCheck.check(context, file, uri, plan, recipe, VideoSampleCheck.walk(file))
+            false
+        } catch (refusal: Refusal) {
+            assertEquals(EditFailure.VERIFY_FAILED, refusal.error.failure)
+            true
+        }
+        assertEquals(false, refused())
+        val last = VideoSampleTables.platform(file).second.maxBy { it.timeUs }.bytes
+        val coded = last.copyOfRange(4, last.size)
+        val whole = file.readBytes()
+        val at = (0..whole.size - coded.size).first { start -> coded.indices.all { whole[start + it] == coded[it] } }
+        whole.fill(0, at, at + coded.size)
+        file.writeBytes(whole)
+        assertEquals(true, refused())
     }
 
     private companion object {

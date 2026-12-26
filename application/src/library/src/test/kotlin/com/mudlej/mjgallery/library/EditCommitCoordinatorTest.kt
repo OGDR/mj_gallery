@@ -282,6 +282,7 @@ class EditCommitCoordinatorTest {
             EditCommitFailure.SOURCE_CHANGED to { storage.unreadable = EditCommitFailure.SOURCE_CHANGED },
             EditCommitFailure.SOURCE_UNAVAILABLE to { storage.onCall = { if (it == "verify") storage.present = false } },
             EditCommitFailure.VERIFY_FAILED to { storage.onCall = { if (it == "verify") storage.externalWrite(newer) } },
+            EditCommitFailure.VERIFY_FAILED to { storage.onCall = { if (it == "verify") storage.trashed = true } },
         )
         for ((reason, prepare) in cases) replaceWithPrompt(prepare) { commit, offered ->
             assertEquals(EditCommitPhase.NEEDS_RESTORE, commit.phase, "$reason")

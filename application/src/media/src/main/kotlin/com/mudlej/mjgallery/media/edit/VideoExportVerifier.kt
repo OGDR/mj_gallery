@@ -134,13 +134,14 @@ internal object VideoExportVerifier {
         val video = spans["video"] ?: return check(false, "video samples")
         val frameUs = plan.outputFrameUs
         val tolerance = plan.durationToleranceUs
-        check(video.firstUs >= 0 && video.firstUs <= plan.firstVideoUs + max(tolerance, 3 * frameUs), "first picture")
+        val unshifted = video.firstUs > plan.firstVideoUs + max(tolerance, 3 * frameUs)
+        check(video.firstUs >= 0 && (!unshifted || plan.timing != null && abs(video.firstUs - plan.timing.firstPictureUs) <= tolerance), "first picture")
         pictures(video, plan)
         val audio = spans["audio"]
         if (plan.audio != VideoAudioMode.REMOVED) {
             check(audio != null, "audio samples")
             audio ?: return
-            sound(audio, video, probed, plan)
+            sound(audio, if (unshifted) 0 else video.firstUs, probed, plan)
         }
         val stated = MediaMetadataRetriever().let { retriever ->
             try {
@@ -162,20 +163,20 @@ internal object VideoExportVerifier {
             val endUs = plan.firstVideoUs + plan.expectedVideoDurationUs
             return check(abs(video.endUs - endUs) <= tolerance + plan.outputFrameUs, "pictures end")
         }
-        if (video.samples == 1) return
+        if (video.samples == 1 && timing.firstPictureUs == timing.lastPictureUs) return
         val rebased = plan.audio == VideoAudioMode.REMOVED &&
             abs(video.lastUs - video.firstUs - (timing.lastPictureUs - timing.firstPictureUs)) <= tolerance
         check(rebased || abs(video.lastUs - timing.lastPictureUs) <= tolerance, "pictures end")
     }
 
-    private fun sound(audio: TrackSpan, video: TrackSpan, probed: ProbedVideo, plan: VideoExportPlan) {
+    private fun sound(audio: TrackSpan, originUs: Long, probed: ProbedVideo, plan: VideoExportPlan) {
         val tolerance = plan.durationToleranceUs
         val packet = max(audio.stepUs, 1_000)
         val facts = probed.facts
         val fromUs = plan.timing?.let { it.soundFromUs ?: 0 }
             ?: facts.audioStartUs?.let { plan.outputUs((it - plan.clipStartUs).coerceAtLeast(0)) } ?: plan.rangeUs
         val earliest = if (plan.audio == VideoAudioMode.KEPT && plan.timing != null) max(fromUs - tolerance, 0) else 0
-        check(audio.firstUs >= video.firstUs + earliest - 2 * packet && audio.firstUs <= video.firstUs + fromUs + max(tolerance, packet),
+        check(audio.firstUs >= originUs + earliest - 2 * packet && audio.firstUs <= originUs + fromUs + max(tolerance, packet),
             "first sound")
         check(audio.endUs <= plan.firstVideoUs + plan.rangeUs + tolerance + packet, "audio end")
         val available = when {
@@ -204,7 +205,7 @@ internal object VideoExportVerifier {
         }
     }
 
-    private fun metadata(file: File, probed: ProbedVideo, plan: VideoExportPlan, policy: EditMetadataPolicy, platform: PlatformSource) {
+    fun metadata(file: File, probed: ProbedVideo, plan: VideoExportPlan, policy: EditMetadataPolicy, platform: PlatformSource) {
         val retriever = MediaMetadataRetriever()
         try {
             retriever.setDataSource(file.path)
@@ -214,7 +215,7 @@ internal object VideoExportVerifier {
                 check(created == null && retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LOCATION) == null, "metadata left")
                 return
             }
-            val dates = listOf(probed.metadata.createdMs, platform.createdMs).map { it?.div(1000) }
+            val dates = (listOf(probed.metadata.createdMs) + listOfNotNull(platform.createdMs)).map { it?.div(1000) }
             check(created?.div(1000) in dates, "created")
             val expected = listOfNotNull(probed.metadata.location, platform.location)
             if (probed.metadata.location == null) {

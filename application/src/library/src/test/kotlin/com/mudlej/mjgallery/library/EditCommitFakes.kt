@@ -59,6 +59,7 @@ internal class FakeEditStorage(private val root: File, original: ByteArray) : Ed
     var folder: String? = "DCIM/Camera/"
     var folderWritable = true
     var present = true
+    var trashed = false
     var writeDenied = false
     var unreadable: EditCommitFailure? = null
     var free = Long.MAX_VALUE / 4
@@ -195,7 +196,7 @@ internal class FakeEditStorage(private val root: File, original: ByteArray) : Ed
     override suspend fun verify(row: EditCommitEntity, expected: EditDigest, after: Long?) = step("verify") {
         if (after != null && generation <= after) return@step Either.Left(EditCommitFailure.VERIFY_FAILED)
         if (!present) return@step Either.Left(EditCommitFailure.SOURCE_UNAVAILABLE)
-        if (digestOf(bytes) != expected) return@step Either.Left(EditCommitFailure.VERIFY_FAILED)
+        if (trashed || digestOf(bytes) != expected) return@step Either.Left(EditCommitFailure.VERIFY_FAILED)
         projected += key
         Either.Right(Unit)
     }

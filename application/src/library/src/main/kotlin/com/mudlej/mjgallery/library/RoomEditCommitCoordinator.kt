@@ -222,7 +222,11 @@ internal class RoomEditCommitCoordinator @Inject constructor(
             val state = storage.providerState(row)
             if (state is Either.Right) {
                 val current = state.value ?: return park(row, EditCommitFailure.SOURCE_UNAVAILABLE)
-                return if (current.digest == row.staged) done(row) else park(row, EditCommitFailure.VERIFY_FAILED, current.generation)
+                if (current.digest != row.staged) return park(row, EditCommitFailure.VERIFY_FAILED, current.generation)
+                return when (val verified = storage.verify(row, row.staged)) {
+                    is Either.Right -> done(row)
+                    is Either.Left -> park(row, verified.value, current.generation)
+                }
             }
             val failure = (state as Either.Left).value
             if (failure != EditCommitFailure.PROVIDER_FAILED) return park(row, failure)

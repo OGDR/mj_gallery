@@ -315,6 +315,7 @@ internal class AndroidEditStorage @Inject constructor(
         if (current.isPending || current.isTrashed || providerBytes(row.key.shareUri()) != expected) {
             return Either.Left(EditCommitFailure.VERIFY_FAILED)
         }
+        carryCaptureDate(row, row.key.shareUri(), current.copy(size = expected.bytes))
         return Either.Right(Unit)
     }
 

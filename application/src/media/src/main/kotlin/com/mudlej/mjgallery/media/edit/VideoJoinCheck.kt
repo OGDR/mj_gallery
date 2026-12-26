@@ -22,10 +22,8 @@ internal object VideoJoinCheck {
         clips.forEachIndexed { index, clip ->
             val first = written[at]
             val last = written[at + clip.pictures - 1]
-            if (index == 0) {
-                check(first <= plan.firstVideoUs + plan.durationToleranceUs) { "first picture at $first" }
-            } else {
-                val wanted = clip.outputOffsetUs + plan.outputUs(clip.firstUs - clip.startUs)
+            val wanted = clip.outputOffsetUs + plan.outputUs(clip.firstUs - clip.startUs)
+            if (index > 0 || first > plan.firstVideoUs + plan.durationToleranceUs) {
                 check(abs(first - wanted) <= TIME_TOLERANCE_US) { "stretch $index starts at $first, expected $wanted" }
             }
             val wantedLast = clip.outputOffsetUs + plan.outputUs(clip.lastUs - clip.startUs)
@@ -38,13 +36,13 @@ internal object VideoJoinCheck {
             probes += Probe(last, clip.firstIndex + (clip.pictures - 1) * plan.frameStep to clip.lastUs, after)
             at += clip.pictures
         }
-        compare(context, file, source, recipe, probes, plan.sourcePictures, plan.sourceFirstUs)
+        compare(context, file, source, recipe, probes, samples, plan.sourcePictures, plan.sourceFirstUs)
     }
 
     private class Probe(val writtenUs: Long, val source: Pair<Int, Long>, val other: Pair<Int, Long>?)
 
-    private fun compare(context: Context, file: File, source: Uri, recipe: EditRecipe, probes: List<Probe>, sourcePictures: Int,
-        sourceFirstUs: Long) {
+    private fun compare(context: Context, file: File, source: Uri, recipe: EditRecipe, probes: List<Probe>,
+        samples: List<WrittenSample>, sourcePictures: Int, sourceFirstUs: Long) {
         val platform = platformTimes(context, source)
         fun sourceUs(picture: Pair<Int, Long>): Long {
             if (platform.size == sourcePictures || platform.isEmpty()) return platform.getOrNull(picture.first) ?: picture.second
@@ -59,6 +57,7 @@ internal object VideoJoinCheck {
             val own = sourceGrids[sourceUs(probe.source)]
             if (written == null || own == null) {
                 Log.i(TAG, "no picture to compare at ${probe.writtenUs}")
+                if (written == null) VideoSampleCheck.decode(file, samples, probe.writtenUs, probe.writtenUs)
                 continue
             }
             val ownDistance = distance(written, own)
