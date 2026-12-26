@@ -3,8 +3,10 @@ package com.mudlej.mjgallery.library
 import arrow.core.Either
 import com.mudlej.mjgallery.domain.media.EditMetadataPolicy
 import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertArrayEquals
@@ -234,6 +236,60 @@ class EditCommitCoordinatorTest {
             assertArrayEquals(newer, storage.bytes)
             assertFalse("restore" in storage.calls)
             assertEquals(listOf(id), coordinator.interrupted().first().map { it.id })
+        }
+    }
+
+    private suspend fun TestScope.replaceWithPrompt(prepare: EditCommitHarness.() -> Unit,
+        check: suspend EditCommitHarness.(EditCommit, List<List<EditCommitPhase>>) -> Unit) {
+        with(EditCommitHarness(File(root, UUID.randomUUID().toString()).apply { mkdirs() })) {
+            val coordinator = process()
+            val offered = mutableListOf<List<EditCommitPhase>>()
+            val prompt = launch { coordinator.interrupted().collect { list -> offered += list.map { it.phase } } }
+            advanceUntilIdle()
+            storage.faults["verify"] = Fault.FAIL
+            prepare()
+            val id = commit(coordinator, EditCommitMode.REPLACE)
+            advanceUntilIdle()
+            check(state(coordinator, id), offered.filter { it.isNotEmpty() })
+            prompt.cancel()
+        }
+    }
+
+    @Test fun `a late index finishes the replace from the file and never offers a restore`() = runTest {
+        replaceWithPrompt({}) { commit, offered ->
+            assertEquals(EditCommitPhase.DONE, commit.phase)
+            assertEquals(emptyList<List<EditCommitPhase>>(), offered)
+            assertArrayEquals(edited, storage.bytes)
+            assertClean()
+        }
+    }
+
+    @Test fun `a file that becomes readable again finishes the replace`() = runTest {
+        var reads = 0
+        replaceWithPrompt({
+            storage.unreadable = EditCommitFailure.PROVIDER_FAILED
+            storage.onCall = { if (it == "providerState" && ++reads == 4) storage.unreadable = null }
+        }) { commit, offered ->
+            assertEquals(EditCommitPhase.DONE, commit.phase)
+            assertEquals(emptyList<List<EditCommitPhase>>(), offered)
+        }
+    }
+
+    @Test fun `a file that stays unreadable, is gone or was changed ends the save and keeps the backup`() = runTest {
+        val newer = ByteArray(6000) { 6 }
+        val cases = listOf<Pair<EditCommitFailure, EditCommitHarness.() -> Unit>>(
+            EditCommitFailure.PROVIDER_FAILED to { storage.unreadable = EditCommitFailure.PROVIDER_FAILED },
+            EditCommitFailure.SOURCE_CHANGED to { storage.unreadable = EditCommitFailure.SOURCE_CHANGED },
+            EditCommitFailure.SOURCE_UNAVAILABLE to { storage.onCall = { if (it == "verify") storage.present = false } },
+            EditCommitFailure.VERIFY_FAILED to { storage.onCall = { if (it == "verify") storage.externalWrite(newer) } },
+        )
+        for ((reason, prepare) in cases) replaceWithPrompt(prepare) { commit, offered ->
+            assertEquals(EditCommitPhase.NEEDS_RESTORE, commit.phase, "$reason")
+            assertEquals(reason, commit.failure)
+            assertFalse(commit.originalKept)
+            assertEquals(listOf(listOf(EditCommitPhase.NEEDS_RESTORE)), offered.distinct(), "$reason")
+            assertEquals(1, storage.operationDirectories().size)
+            assertFalse("restore" in storage.calls)
         }
     }
 
