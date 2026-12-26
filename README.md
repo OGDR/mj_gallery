@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/mj-gallery-icon-512.png" width="110" alt="MJ Gallery logo"/>
+<img src="https://cdn.jsdelivr.net/gh/mudlej/mj_gallery@d3e210550a59db13c9d9f19ac68f0313f5b65695/assets/mj-gallery-icon-512.png" width="110" alt="MJ Gallery logo"/>
 
 **MJ Gallery** is a fast, private and offline gallery for your photos and videos, made by [Mudlej](https://mudlej.com).
 
@@ -11,7 +11,7 @@
 </div>
 
 ## Screenshots
-<img src="assets/screenshots/store-grid.webp" alt="MJ Gallery screenshots: albums, timeline, date wheel, markup, video editor, memories, folders and more features"/>
+<img src="https://cdn.jsdelivr.net/gh/mudlej/mj_gallery@d3e210550a59db13c9d9f19ac68f0313f5b65695/assets/screenshots/store-grid.webp" alt="MJ Gallery screenshots: albums, timeline, date wheel, markup, video editor, memories, folders and more features"/>
 
 ## Features
 - **Fast:** smooth with tens of thousands of photos; new ones show up almost instantly.
