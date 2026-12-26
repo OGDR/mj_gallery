@@ -21,12 +21,7 @@ class ExportedActivitiesTest {
     )
 
     @Test fun `the exported activities and their intent filters are exactly the expected set`() {
-        val root = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
-            .newDocumentBuilder()
-            .parse(File("src/main/AndroidManifest.xml"))
-            .documentElement
-        val application = root.elementChildren().first { it.tagName == "application" }
-        val exported = application.elementChildren()
+        val exported = application().elementChildren()
             .filter { it.tagName == "activity" || it.tagName == "activity-alias" }
             .filter { it.android("exported") == "true" }
             .map { element ->
@@ -42,6 +37,18 @@ class ExportedActivitiesTest {
             }
         assertEquals(EXPECTED, exported)
     }
+
+    @Test fun `no activity sets a color mode for every Android version`() {
+        val colorModes = application().elementChildren().mapNotNull { it.android("colorMode") }
+        assertEquals(emptyList<String>(), colorModes)
+    }
+
+    private fun application(): Element = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        .newDocumentBuilder()
+        .parse(File("src/main/AndroidManifest.xml"))
+        .documentElement
+        .elementChildren()
+        .first { it.tagName == "application" }
 
     private fun filter(element: Element) = ExportedFilter(
         actions = element.elementChildren().filter { it.tagName == "action" }.mapNotNull { it.android("name") },
