@@ -35,7 +35,6 @@
         <activity
             android:name=".ViewerActivity"
             android:exported="false"
-            android:colorMode="hdr"
             android:theme="@style/mj_Theme_MJGallery_Viewer" />
         <activity
             android:name=".EditorActivity"
@@ -85,7 +84,6 @@
         <activity
             android:name=".OpenIntentActivity"
             android:exported="true"
-            android:colorMode="hdr"
             android:theme="@style/mj_Theme_MJGallery_Viewer">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -108,7 +106,6 @@
         <activity
             android:name=".MemoryStoryActivity"
             android:exported="false"
-            android:colorMode="hdr"
             android:theme="@style/mj_Theme_MJGallery_Story" />
         <activity
             android:name=".MainActivity"
