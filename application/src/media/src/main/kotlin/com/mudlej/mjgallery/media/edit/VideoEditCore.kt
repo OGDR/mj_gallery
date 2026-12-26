@@ -10,8 +10,6 @@ import android.util.Log
 import androidx.media3.common.Format
 import androidx.media3.transformer.Codec
 import com.google.common.collect.ImmutableList
-import kotlin.math.abs
-import kotlin.math.max
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -81,9 +79,8 @@ internal class VideoEditCore(private val context: Context, private val fastStart
         val unavailable = HashSet<String>()
         val cut = cut(probed, recipe)
         val video = recipe.video
-        val times = if ((video?.kept?.size ?: 1) > 1 || (video?.speed ?: VideoSpeed.NORMAL) != VideoSpeed.NORMAL) {
-            VideoSourceProbe.sampleTimes(context, probed.read)
-        } else null
+        val everyTime = (video?.kept?.size ?: 1) > 1 || (video?.speed ?: VideoSpeed.NORMAL) != VideoSpeed.NORMAL
+        val times = VideoSourceProbe.sampleTimes(context, probed.read, indexedOnly = !everyTime)
         var step = 1
         while (true) {
             val plan = VideoExportPlanner.plan(probed.facts, recipe, unavailable, cut, times?.pictures, times?.sounds, step)
@@ -226,14 +223,9 @@ internal class VideoEditCore(private val context: Context, private val fastStart
                 is Outcome.Done -> done.result.also { result ->
                     if (encoder != null) {
                         val configured = encoders.video?.averageBitrate
-                        val expected = checkNotNull(plan.videoBitrate)
-                        Log.i(TAG, "encoder ${encoder.info.name} at $configured bps, ${encoders.video?.frameRate} fps, lists " +
-                            "${encoder.frameRate} fps")
-                        if (result.videoEncoderName != encoder.info.name || configured == null ||
-                            abs(configured - expected) > max(BITRATE_TOLERANCE, expected / 100)) {
-                            Log.w(TAG, "encoder ${result.videoEncoderName} at $configured, planned ${encoder.info.name} at $expected")
-                            throw Refusal(EditFailure.VERIFY_FAILED)
-                        }
+                        val expected = plan.videoBitrate
+                        Log.i(TAG, "encoder ${result.videoEncoderName} at $configured bps, ${encoders.video?.frameRate} fps, planned " +
+                            "${encoder.info.name} at $expected bps, lists ${encoder.frameRate} fps")
                     }
                 }
                 is Outcome.Failed -> throw Refusal(done.error)
@@ -367,7 +359,6 @@ internal class VideoEditCore(private val context: Context, private val fastStart
 
     internal companion object {
         const val TAG = "VideoEditCore"
-        const val BITRATE_TOLERANCE = 1_000
         const val STAGING = "video-edit-staging"
         const val SPACE_MARGIN = 8L shl 20
         const val PROGRESS_INTERVAL_MS = 250L

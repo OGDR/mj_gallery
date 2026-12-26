@@ -20,6 +20,7 @@ internal data class VideoClip(
     val firstIndex: Int = 0,
     val soundUs: Long? = null,
     val outputOffsetUs: Long = offsetUs,
+    val afterIndex: Int = firstIndex + pictures,
 )
 
 internal object VideoPartsPlanner {
@@ -38,13 +39,14 @@ internal object VideoPartsPlanner {
         val times = pictures?.takeIf { it.isNotEmpty() } ?: return EditError(EditFailure.UNSUPPORTED).left()
         val hidden = facts.videoHidden
         val clips = clips(facts, kept, times, cut, sounds, speed, frameStep) ?: return EditError(EditFailure.UNSUPPORTED).left()
+        val silent = VideoKeptTimings.silent(sounds, clips.map { it.startUs to it.endUs })
         val cropped = !crop.isFull(facts.width, facts.height)
         val orientation = recipe.orientation
         val encoders = facts.encoders - unavailable
         val audioChanged = facts.audioMimeType != null && !edit.muted && (edit.volume != VIDEO_FULL_VOLUME || sped)
         var audioBlocked = false
         val route = VideoOutputFormat.candidates(facts.containerMimeType).firstNotNullOfOrNull { format ->
-            val audioMime = facts.audioMimeType?.takeUnless { edit.muted }
+            val audioMime = facts.audioMimeType?.takeUnless { edit.muted || silent }
             if (audioMime != null && !facts.audioDecodable) {
                 audioBlocked = true
                 return@firstNotNullOfOrNull null
@@ -124,6 +126,7 @@ internal object VideoPartsPlanner {
             frameStep = frameStep,
             outputFrameUs = frameUs,
             frameRate = rate.roundToInt().takeIf { frameStep > 1 },
+            timing = VideoKeptTimings.parts(clips, speed),
         ).right()
     }
 
@@ -153,6 +156,7 @@ internal object VideoPartsPlanner {
                 firstIndex = firstIndex,
                 soundUs = sounds?.getOrNull(ceiling(sounds, startUs)),
                 outputOffsetUs = output,
+                afterIndex = afterIndex,
             )
             val lengthUs = (clip.endUs ?: (facts.durationMs * 1000)) - startUs
             offset += lengthUs

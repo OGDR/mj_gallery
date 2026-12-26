@@ -41,6 +41,7 @@ internal data class VideoExportPlan(
     val outputFrameUs: Long = 33_333,
     val expectedPictures: Int? = null,
     val frameRate: Int? = null,
+    val timing: VideoKeptTiming? = null,
 ) {
     fun outputUs(sourceUs: Long): Long = speed.outputUs(sourceUs)
 
@@ -100,9 +101,10 @@ internal object VideoExportPlanner {
                 it.firstKeptUs < (endUs ?: Long.MAX_VALUE)
         }
         val startUs = if (cutStart) known?.firstKeptUs ?: (range.startMs * 1000) else 0L
+        val silent = VideoKeptTimings.silent(sounds, listOf(startUs to endUs))
         var audioBlocked = false
         val route = VideoOutputFormat.candidates(facts.containerMimeType).firstNotNullOfOrNull { format ->
-            val audioMime = facts.audioMimeType?.takeUnless { edit.muted }
+            val audioMime = facts.audioMimeType?.takeUnless { edit.muted || silent }
             val audio = when {
                 audioMime == null -> VideoAudioMode.REMOVED
                 !audioChanged && audioMime in format.audio -> VideoAudioMode.KEPT
@@ -210,6 +212,7 @@ internal object VideoExportPlanner {
             outputFrameUs = frameUs,
             expectedPictures = expectedPictures,
             frameRate = rate.roundToInt().takeIf { frameStep > 1 },
+            timing = VideoKeptTimings.single(sourceTimes, sounds, startUs, endUs, speed, frameStep),
         ).right()
     }
 

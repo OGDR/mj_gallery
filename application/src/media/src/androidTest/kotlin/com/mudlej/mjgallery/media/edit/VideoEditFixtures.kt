@@ -54,9 +54,15 @@ internal class VideoFixtures(private val context: Context) {
 
     fun clip(name: String, width: Int = 640, height: Int = 360, frames: Int = 120, fps: Int = 30, audio: Boolean = true,
         rotation: Int = 0, location: Pair<Float, Float>? = null, createdUtcSeconds: Long? = null, encoding: Encoding = Encoding(),
-        pulseEvery: Int = 0): File {
-        val video = encodeVideo(width, height, frames, fps, encoding)
-        val tone = if (audio) encodeAudio(frames * 1_000_000L / fps, pulseEvery, fps) else null
+        pulseEvery: Int = 0, soundAtUs: Long = 0, soundUs: Long = frames * 1_000_000L / fps, pictureUs: ((Int) -> Long)? = null,
+        soundProfile: Int = MediaCodecInfo.CodecProfileLevel.AACObjectLC): File {
+        val video = encodeVideo(width, height, frames, fps, encoding).let { encoded ->
+            if (pictureUs == null) encoded
+            else Encoded(encoded.format, encoded.samples.mapIndexed { index, sample -> Sample(sample.bytes, pictureUs(index), sample.flags) })
+        }
+        val tone = if (audio) encodeAudio(soundUs, pulseEvery, fps, soundProfile).let { encoded ->
+            Encoded(encoded.format, encoded.samples.map { Sample(it.bytes, it.time + soundAtUs, it.flags) })
+        } else null
         val target = file(name)
         val muxer = MediaMuxer(target.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         val videoTrack = muxer.addTrack(video.format)
@@ -241,10 +247,10 @@ internal class VideoFixtures(private val context: Context) {
 
     private fun bit(frame: Int, x: Int, width: Int): Boolean = (frame shr (7 - x * 8 / width)) and 1 == 1
 
-    private fun encodeAudio(durationUs: Long, pulseEvery: Int = 0, fps: Int = 30): Encoded {
+    private fun encodeAudio(durationUs: Long, pulseEvery: Int, fps: Int, profile: Int): Encoded {
         val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, SAMPLE_RATE, CHANNELS).apply {
             setInteger(MediaFormat.KEY_BIT_RATE, 128_000)
-            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+            setInteger(MediaFormat.KEY_AAC_PROFILE, profile)
             setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 1024 * CHANNELS * 2 * 4)
         }
         val name = checkNotNull(MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(format)) { "no AAC encoder" }

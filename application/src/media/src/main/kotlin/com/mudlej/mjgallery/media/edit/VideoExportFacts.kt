@@ -25,6 +25,7 @@ internal data class VideoFacts(
     val dated: Boolean = false,
     val located: Boolean = false,
     val videoStartUs: Long = 0,
+    val audioStartUs: Long? = null,
     val audioDurationUs: Long = 0,
     val durationEstimated: Boolean = false,
     val audioSampleRate: Int = 0,

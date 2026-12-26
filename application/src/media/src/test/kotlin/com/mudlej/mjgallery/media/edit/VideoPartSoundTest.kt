@@ -18,8 +18,11 @@ class VideoPartSoundTest {
         assertTrue(processor.isActive)
         val out = ArrayList<Short>()
         fun drain() {
-            val output = processor.output.order(ByteOrder.nativeOrder())
-            while (output.remaining() >= 2) out += output.short
+            while (true) {
+                val output = processor.output.order(ByteOrder.nativeOrder())
+                if (!output.hasRemaining()) return
+                while (output.remaining() >= 2) out += output.short
+            }
         }
         var at = 0
         while (at < frames) {
@@ -27,9 +30,10 @@ class VideoPartSoundTest {
             val buffer = ByteBuffer.allocateDirect(count * 2).order(ByteOrder.nativeOrder())
             for (index in at until at + count) buffer.putShort((index + 1).toShort())
             buffer.flip()
-            processor.queueInput(buffer)
-            assertEquals(0, buffer.remaining())
-            drain()
+            while (buffer.hasRemaining()) {
+                processor.queueInput(buffer)
+                drain()
+            }
             at += count
         }
         processor.queueEndOfStream()
@@ -53,5 +57,12 @@ class VideoPartSoundTest {
     @Test fun `a lead longer than the stretch leaves only silence`() {
         assertEquals(List(20) { 0.toShort() }, run(leadUs = 90_000, lengthUs = 20_000, frames = 30).toList())
         assertEquals(List(20) { 0.toShort() }, run(leadUs = 5_000, lengthUs = 20_000, frames = 0).toList())
+    }
+
+    @Test fun `long silence comes in small blocks and a negative length gives nothing`() {
+        val out = run(leadUs = 20_000_000, lengthUs = 60_000_000, frames = 10)
+        assertEquals(60_000, out.size)
+        assertEquals((1..10).map { it.toShort() }, out.toList().subList(20_000, 20_010))
+        assertEquals(0, run(leadUs = 0, lengthUs = -300_000, frames = 10).size)
     }
 }

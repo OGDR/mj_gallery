@@ -119,9 +119,9 @@ internal object VideoSourceProbe {
         null.also { Log.w(TAG, "sample table unreadable, every picture is re-encoded", failure) }
     }
 
-    fun sampleTimes(context: Context, uri: Uri): SampleTimes? = try {
+    fun sampleTimes(context: Context, uri: Uri, indexedOnly: Boolean = false): SampleTimes? = try {
         context.contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
-            FileInputStream(descriptor.fileDescriptor).channel.use { VideoExtraction.sampleTimes(it) }
+            FileInputStream(descriptor.fileDescriptor).channel.use { VideoExtraction.sampleTimes(it, indexedOnly) }
         }
     } catch (failure: IOException) {
         null.also { Log.w(TAG, "picture times unreadable", failure) }
@@ -194,6 +194,7 @@ internal object VideoSourceProbe {
             dated = metadata.createdMs != null,
             located = metadata.location != null,
             videoStartUs = video.sampleTimesUs.minOrNull()?.coerceAtLeast(0) ?: 0,
+            audioStartUs = audio?.earliestUs?.coerceAtLeast(0),
             audioDurationUs = audio?.durationUs?.takeIf { it != C.TIME_UNSET && it > 0 } ?: if (audio != null) durationUs else 0,
             durationEstimated = media.container in VideoSources.SEARCHED,
             audioSampleRate = audio?.format?.sampleRate?.takeIf { it > 0 } ?: 0,

@@ -156,7 +156,7 @@ internal object VideoExtraction {
         }
     }
 
-    fun sampleTimes(channel: FileChannel): SampleTimes? {
+    fun sampleTimes(channel: FileChannel, indexedOnly: Boolean = false): SampleTimes? {
         val size = channel.size()
         val budget = Budget()
         val candidates = extractors()
@@ -171,6 +171,7 @@ internal object VideoExtraction {
             val holder = PositionHolder()
             var input = DefaultExtractorInput(ChannelReader(channel, 0, budget), 0, size)
             val mp4 = extractor.underlyingImplementation as? Mp4Extractor
+            if (indexedOnly && mp4 == null) return null
             while (true) {
                 if (mp4 != null && output.prepared()) {
                     val id = output.tracks.entries.firstOrNull { it.value.type == C.TRACK_TYPE_VIDEO }?.key ?: return null

@@ -45,7 +45,8 @@ class VideoPartsPlanTest {
     }
 
     @Test fun `a split that removes nothing is planned as the single range it was`() {
-        val one = VideoExportPlanner.plan(facts, EditRecipe(full, video = VideoEdit(1050, 3000))).fold({ throw AssertionError() }, { it })
+        val one = VideoExportPlanner.plan(facts, EditRecipe(full, video = VideoEdit(1050, 3000)), pictures = pictures)
+            .fold({ throw AssertionError() }, { it })
         val split = plan(edit(1050L to 2000L, 2000L to 3000L))
         assertEquals(one, split)
         assertTrue(split.clips.isEmpty())
