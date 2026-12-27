@@ -22,7 +22,7 @@ internal fun doubleTapSteps(fill: Float, target: Float, steps: Boolean = true): 
     val fills = fill >= FILL_STEP_MINIMUM && fill < MAXIMUM_ZOOM
     val zoom = doubleTapTarget(target)
     return when {
-        target == FILL_TARGET && fill >= FILL_MINIMUM && fill < MAXIMUM_ZOOM -> listOf(fill)
+        target == FILL_TARGET && fill >= FILL_MINIMUM && fill <= MAXIMUM_ZOOM -> listOf(fill)
         fills && steps -> listOf(fill, (fill * zoom).coerceAtMost(MAXIMUM_ZOOM))
         else -> listOf(zoom)
     }
