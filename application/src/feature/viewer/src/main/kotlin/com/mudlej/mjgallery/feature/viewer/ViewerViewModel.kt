@@ -76,11 +76,8 @@ class ViewerViewModel internal constructor(
         images: PreviewLoader,
         preferences: PreferenceStore,
         library: LibraryCoordinator,
-    ) : this(saved, reader, hidden, videoFactory, gifFactory, images, { it.toViewerBundle() }, preferences, {
-        withTimeoutOrNull(LIBRARY_WAIT_MS) {
-            library.state.first { if (it is LibraryState.Ready) it.visibility != null else it != LibraryState.Bootstrapping }
-        }
-    })
+    ) : this(saved, reader, hidden, videoFactory, gifFactory, images, { it.toViewerBundle() }, preferences,
+        { library.state.first { it != LibraryState.Bootstrapping } })
 
     private val mutableState = MutableStateFlow(ViewerState())
     val state = mutableState.asStateFlow()
@@ -338,7 +335,13 @@ class ViewerViewModel internal constructor(
             var waiting = false
             windows.collect { result ->
                 settingsLoaded?.join()
-                if (arriving && result.isRight()) awaitReadable()
+                if (arriving && result.isRight()) {
+                    if (!state.value.confirmed) {
+                        still.suspendAdmission()
+                        waiting = true
+                    }
+                    awaitReadable()
+                }
                 val selected = state.value.request?.item
                 if (closed || state.value.exitRequested || epoch != observationEpoch || selected?.key != request.item.key ||
                     selected.generationModified != request.item.generationModified || selected.size != request.item.size) return@collect
@@ -455,7 +458,6 @@ class ViewerViewModel internal constructor(
 }
 
 private const val SETTINGS_WAIT_MS = 1_000L
-private const val LIBRARY_WAIT_MS = 10_000L
 private val LIBRARY_UPDATING = setOf(TimelineReaderFailure.NOT_READY, TimelineReaderFailure.STALE_GENERATION)
 
 internal fun MediaCollectionMembership.unhidesItems(): Boolean = this is MediaCollectionMembership.Hidden && album == null

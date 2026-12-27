@@ -48,7 +48,9 @@ class ViewerArrivingTest {
     private val library = MutableStateFlow<Either<TimelineReaderFailure, ViewerWindow>>(missing(1))
     private var readable = true
 
-    @BeforeEach fun mainDispatcher() { Dispatchers.setMain(UnconfinedTestDispatcher()) }
+    private val dispatcher = UnconfinedTestDispatcher()
+
+    @BeforeEach fun mainDispatcher() { Dispatchers.setMain(dispatcher) }
     @AfterEach fun resetDispatcher() { Dispatchers.resetMain() }
 
     @Test fun `a photo opened from another app shows before the library lists it`() {
@@ -86,6 +88,7 @@ class ViewerArrivingTest {
         readable = false
         val announced = CompletableDeferred<Unit>()
         val model = opened(fromAnotherApp = true) { announced.await() }
+        dispatcher.scheduler.advanceTimeBy(60_000)
         assertFalse(model.stillState.value.failed)
 
         readable = true
