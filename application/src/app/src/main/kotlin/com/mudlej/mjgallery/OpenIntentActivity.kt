@@ -47,6 +47,7 @@ class OpenIntentActivity : AppCompatActivity() {
     @Inject lateinit var preferences: PreferenceStore
 
     private var showing = false
+    private var picked: Uri? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,16 +55,17 @@ class OpenIntentActivity : AppCompatActivity() {
         if (closedForShareLock(shareLock)) return
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         val secure = intent.action == MediaStore.ACTION_REVIEW_SECURE
-        val uri = intent.data ?: return openWithoutItem(secure)
+        picked = savedInstanceState?.getString(PICKED)?.let(Uri::parse)
+        val uri = intent.data ?: picked ?: return openWithoutItem(secure)
         if (secure) setShowWhenLocked(true)
-        open(uri, secure, savedInstanceState?.getBoolean(SHOWING) == true)
+        open(uri, secure, restored = picked == null && savedInstanceState?.getBoolean(SHOWING) == true)
     }
 
     private fun openWithoutItem(secure: Boolean) {
         if (secure) return finish()
         lifecycleScope.launch {
-            val newest = if (intent.action == Intent.ACTION_VIEW) null else sources.newest()
-            if (newest != null) return@launch open(newest, secure = false, restored = false)
+            picked = if (intent.action == Intent.ACTION_VIEW) null else sources.newest()
+            picked?.let { return@launch open(it, secure = false, restored = false) }
             startGallery()
             finish()
         }
@@ -71,7 +73,7 @@ class OpenIntentActivity : AppCompatActivity() {
 
     private fun open(uri: Uri, secure: Boolean, restored: Boolean) {
         lifecycleScope.launch {
-            when (val target = if (restored) ViewTarget.Outside else sources.view(uri, secure)) {
+            when (val target = if (restored) ViewTarget.Outside else sources.view(uri, secure, picked != null)) {
                 is ViewTarget.Library -> {
                     val membership = target.album?.let { MediaCollectionMembership.Album(it) } ?: MediaCollectionMembership.Timeline
                     val collection = MediaCollection(membership)
@@ -98,7 +100,7 @@ class OpenIntentActivity : AppCompatActivity() {
         showing = true
         if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val (mime, name) = withContext(Dispatchers.IO) {
-            val mime = intent.type ?: runCatching { contentResolver.getType(uri) }.getOrNull()
+            val mime = intent.type.takeIf { picked == null } ?: runCatching { contentResolver.getType(uri) }.getOrNull()
                 ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(MimeTypeMap.getFileExtensionFromUrl(uri.toString()).lowercase())
             val name = runCatching {
                 contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
@@ -150,9 +152,11 @@ class OpenIntentActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(SHOWING, showing)
+        outState.putString(PICKED, picked?.toString())
     }
 
     companion object {
         private const val SHOWING = "open.showing"
+        private const val PICKED = "open.picked"
     }
 }

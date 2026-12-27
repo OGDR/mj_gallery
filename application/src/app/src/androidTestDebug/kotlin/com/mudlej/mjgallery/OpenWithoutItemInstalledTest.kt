@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
@@ -16,6 +17,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaKind
 import com.mudlej.mjgallery.feature.viewer.viewerRequest
@@ -25,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -36,6 +41,7 @@ class OpenWithoutItemInstalledTest {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
+    private val device = UiDevice.getInstance(instrumentation)
     private val resolver = context.contentResolver
     private val token = "OpenWithoutItem${System.nanoTime()}"
     private val created = mutableListOf<Uri>()
@@ -66,6 +72,39 @@ class OpenWithoutItemInstalledTest {
         val video = key(video(), MediaKind.VIDEO)
         open("com.android.camera.action.REVIEW")
         assertTrue("The newest item can be a video", await { shownItem() == video })
+    }
+
+    @Test fun androidOffersTheGalleryWhenNoItemIsNamed() {
+        val browser = Intent(Intent.ACTION_VIEW).addCategory(Intent.CATEGORY_BROWSABLE)
+        val requests = listOf(MediaStore.ACTION_REVIEW, MediaStore.ACTION_REVIEW_SECURE, "com.android.camera.action.REVIEW", Intent.ACTION_VIEW)
+            .map(::Intent) + browser
+        for (request in requests) for (type in listOf("image/jpeg", "image/*", "video/mp4")) {
+            val offered = context.packageManager
+                .queryIntentActivities(request.setType(type).setPackage(context.packageName), PackageManager.MATCH_DEFAULT_ONLY)
+                .map { it.activityInfo.name }
+            assertEquals("$request", listOf(OpenIntentActivity::class.java.name), offered)
+        }
+    }
+
+    @Test fun aNewestVideoPlaysWhenTheCameraSaysImage() {
+        assumeTrue(Build.VERSION.SDK_INT >= 31)
+        video()
+        withoutMediaManagement()
+        open("com.android.camera.action.REVIEW")
+        assertTrue("The video must have a play button",
+            device.wait(Until.hasObject(By.desc(context.getString(R.string.mj_outside_play))), 10_000))
+    }
+
+    @Test fun recreatingKeepsThePhotoOnScreenWhenANewerOneArrives() {
+        assumeTrue(Build.VERSION.SDK_INT >= 31)
+        photo(1)
+        withoutMediaManagement()
+        ActivityScenario.launch<OpenIntentActivity>(intent(MediaStore.ACTION_REVIEW)).use { scenario ->
+            assertTrue(device.wait(Until.hasObject(By.textContains("$token-1")), 10_000))
+            photo(2)
+            scenario.recreate()
+            assertTrue("The same photo must stay", device.wait(Until.hasObject(By.textContains("$token-1")), 10_000))
+        }
     }
 
     @Test fun aCameraReviewPrefersTheCameraFolder() {
@@ -106,6 +145,10 @@ class OpenWithoutItemInstalledTest {
         }
         SystemClock.sleep(1_000)
         assertTrue("Nothing of the app may show", resumed().isEmpty())
+    }
+
+    private fun withoutMediaManagement() {
+        device.executeShellCommand("appops set --uid ${context.packageName} MANAGE_MEDIA default")
     }
 
     private fun intent(action: String) = Intent(action).setClass(context, OpenIntentActivity::class.java).setType("image/jpeg")

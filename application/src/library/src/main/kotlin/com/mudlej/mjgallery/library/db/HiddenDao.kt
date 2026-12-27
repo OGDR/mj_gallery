@@ -182,6 +182,9 @@ abstract class HiddenDao {
     @Query("SELECT EXISTS (SELECT 1 FROM hidden_album WHERE volumeName = :volume AND relativePath = :path)")
     abstract suspend fun albumHidden(volume: String, path: String): Boolean
 
+    @Query("SELECT EXISTS (SELECT 1 FROM hidden_item WHERE volumeName = :volume AND kind = :kind AND mediaStoreId = :id AND dateAdded = :dateAdded)")
+    abstract suspend fun itemMarked(volume: String, kind: MediaKind, id: Long, dateAdded: Long): Boolean
+
     @Query("SELECT EXISTS (SELECT 1 FROM hidden_album)")
     abstract suspend fun hasHiddenAlbums(): Boolean
 

@@ -31,6 +31,12 @@ class ExternalViewTest {
         assertEquals(ViewTarget.Refused, libraryViewTarget(item, album.relativePath, hidden, null, secure = true))
     }
 
+    @Test fun `an item the app picked itself is refused when it is hidden or cannot be checked`() {
+        assertEquals(ViewTarget.Refused, libraryViewTarget(item, album.relativePath, hidden, null, secure = false, picked = true))
+        assertEquals(ViewTarget.Refused, libraryViewTarget(item, album.relativePath, failed, null, secure = false, picked = true))
+        assertEquals(ViewTarget.Library(item, album), libraryViewTarget(item, album.relativePath, visible, null, secure = false, picked = true))
+    }
+
     @Test fun `a failed hidden read does not let a secure review draw`() {
         assertEquals(ViewTarget.Outside, libraryViewTarget(item, album.relativePath, failed, null, secure = false))
         assertEquals(ViewTarget.Refused, libraryViewTarget(item, album.relativePath, failed, null, secure = true))

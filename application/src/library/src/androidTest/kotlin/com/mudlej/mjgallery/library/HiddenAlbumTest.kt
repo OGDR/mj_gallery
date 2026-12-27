@@ -213,6 +213,20 @@ class HiddenAlbumTest {
         } finally { library.close() }
     }
 
+    @Test fun hiddenMarksAnswerWhileTheLibraryIsNotReady(): Unit = runBlocking {
+        val library = Library(Int.MAX_VALUE)
+        try {
+            val item = library.hidden.run { hide(listOf(key(primary, 2))); read().getOrNull()!!.items.single().media }
+            library.hidden.hideAlbum(album)
+            library.database.openHelper.writableDatabase.execSQL("UPDATE access_state SET phase = 'EVALUATING'")
+            assertFalse(library.hidden.isHidden(item.key, AlbumId(primary, camera)).getOrNull()!!)
+            assertTrue(library.hidden.isMarkedHidden(item.key, item.dateAdded, AlbumId(primary, camera)).getOrNull()!!)
+            assertFalse(library.hidden.isMarkedHidden(item.key, item.dateAdded + 1, AlbumId(primary, camera)).getOrNull()!!)
+            assertFalse(library.hidden.isMarkedHidden(key(primary, 3), item.dateAdded, AlbumId(primary, camera)).getOrNull()!!)
+            assertTrue(library.hidden.isMarkedHidden(key(primary, 5), item.dateAdded, album).getOrNull()!!)
+        } finally { library.close() }
+    }
+
     @Test fun theHiddenReadsTheViewerAndTheSelectionAgree(): Unit = runBlocking {
         val library = Library(Int.MAX_VALUE)
         try {
