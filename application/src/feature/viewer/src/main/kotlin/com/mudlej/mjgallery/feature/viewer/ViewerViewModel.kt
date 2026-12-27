@@ -108,6 +108,7 @@ class ViewerViewModel internal constructor(
     private var observationEpoch = 0L
     private var closed = false
     private var unavailable = saved.get<Boolean>("viewer.unavailable") ?: false
+    private var arriving = saved.get<Boolean>("viewer.arriving") ?: false
     private var leftByChange: com.mudlej.mjgallery.domain.media.MediaKey? = null
     private var advanceAfterRemoval = saved.get<Boolean>("viewer.advanceAfterRemoval") ?: false
     private val retention = PinnedViewerRetention()
@@ -146,13 +147,19 @@ class ViewerViewModel internal constructor(
         else still.clear()
     }
 
-    fun open(initial: MediaViewingRequest) {
+    fun open(initial: MediaViewingRequest, fromAnotherApp: Boolean = false) {
         if (closed || state.value.request != null) return
         val restored = saved.get<Bundle>("viewer.request")?.viewerRequest()
+        if (restored == null) arriving(fromAnotherApp)
         val request = restored ?: initial
         mutableState.value = ViewerState(request, listOf(ViewerPage(request.item,
             if (unavailable) ViewerPageAvailability.UNAVAILABLE else ViewerPageAvailability.AVAILABLE)))
         observe(request)
+    }
+
+    private fun arriving(value: Boolean) {
+        arriving = value
+        saved["viewer.arriving"] = value
     }
 
     fun select(settled: MediaTile, presented: ViewerFrame? = null) {
@@ -166,6 +173,7 @@ class ViewerViewModel internal constructor(
         saved["viewer.advanceAfterRemoval"] = false
         unavailable = false
         saved["viewer.unavailable"] = false
+        arriving(false)
         val request = checkNotNull(state.request).copy(item = source)
         playback.select(null)
         beginStill(source, presented, alreadyPresented = page?.availability == ViewerPageAvailability.AVAILABLE)
@@ -336,6 +344,12 @@ class ViewerViewModel internal constructor(
                                 pages = listOf(ViewerPage(request.item, ViewerPageAvailability.UNAVAILABLE)))
                             return@collect
                         }
+                        if (arriving) {
+                            playback.select(request.item)
+                            mutableState.value = state.value.copy(failed = false, confirmed = true)
+                            if (request.item.key.kind == MediaKind.IMAGE) still.confirm(request.item, true)
+                            return@collect
+                        }
                         if (!state.value.failed) {
                             anchors = state.value.pages
                             anchorsFirst = state.value.firstOrdinal
@@ -370,10 +384,11 @@ class ViewerViewModel internal constructor(
                         }
                         if (leftByChange != null && (window.before + window.after).any { it.key == leftByChange }) leftByChange = null
                         val shown = window.current ?: window.left
-                        if (shown == null) unavailable = true
+                        if (shown != null) arriving(false)
+                        if (shown == null) unavailable = !arriving
                         else if (request.collection.membership is MediaCollectionMembership.Pinned) unavailable = false
                         saved["viewer.unavailable"] = unavailable
-                        val current = if (unavailable) request.item else checkNotNull(shown)
+                        val current = if (unavailable) request.item else shown ?: request.item
                         val updated = request.copy(item = current)
                         val pages = window.before.map { ViewerPage(it) } +
                             ViewerPage(current, if (unavailable) ViewerPageAvailability.UNAVAILABLE else ViewerPageAvailability.AVAILABLE) +
