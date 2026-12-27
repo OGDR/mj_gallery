@@ -39,6 +39,14 @@ class AppTogglePreferenceTest {
     }
 
     @Test
+    fun `a zoom level chosen before the default changed stays`() {
+        assertEquals(DoubleTapZoom.FILL, AppPreferences().doubleTapZoom)
+        val chosen = AppPreferences(choices = mapOf(AppChoice.DOUBLE_TAP_ZOOM to DoubleTapZoom.X3.name))
+        assertEquals(DoubleTapZoom.X3, chosen.doubleTapZoom)
+        assertFalse(chosen.isOn(AppToggle.DOUBLE_TAP_STEPS))
+    }
+
+    @Test
     fun `start page names a fixed root or none for last used`() {
         assertEquals(null, StartPage.LAST_USED.root)
         assertEquals(4, StartPage.entries.mapNotNull(StartPage::root).distinct().size)

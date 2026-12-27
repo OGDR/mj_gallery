@@ -465,6 +465,15 @@ class DataStorePreferenceStoreTest {
     }
 
     @Test
+    fun `album covers write both shape and corners through the real store`() = runBlocking {
+        val store = createStore(preferencesFile("album-covers"))
+        val covers = AlbumCovers(AlbumCoverShape.WIDE, AlbumCoverCorners.NONE)
+
+        assertTrue(store.updateAlbumCovers(covers) is Either.Right)
+        assertEquals(covers, ready(store).albumCovers)
+    }
+
+    @Test
     fun `storage io failures remain typed for reads and writes`() = runBlocking {
         val store = DataStorePreferenceStore(
             dataStore = FailingDataStore(IOException("unavailable")),

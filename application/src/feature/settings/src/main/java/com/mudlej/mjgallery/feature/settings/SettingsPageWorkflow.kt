@@ -16,6 +16,7 @@ import com.mudlej.mjgallery.design.MjErrorState
 import com.mudlej.mjgallery.design.MjLoadingState
 import com.mudlej.mjgallery.domain.navigation.SettingTarget
 import com.mudlej.mjgallery.domain.navigation.SettingsPage
+import com.mudlej.mjgallery.preferences.AlbumCovers
 import com.mudlej.mjgallery.preferences.AppChoice
 import com.mudlej.mjgallery.preferences.AppLocale
 import com.mudlej.mjgallery.preferences.AppLocaleAdapter
@@ -57,6 +58,7 @@ internal sealed interface SettingsPageAction {
     data class Toggle(val toggle: AppToggle, val enabled: Boolean) : SettingsPageAction
     data class Choice(val choice: AppChoice, val value: Enum<*>) : SettingsPageAction
     data class DoubleTap(val steps: Boolean, val zoom: DoubleTapZoom) : SettingsPageAction
+    data class Covers(val covers: AlbumCovers) : SettingsPageAction
 }
 
 internal data class SettingsPageWorkflowState(
@@ -129,6 +131,8 @@ internal class SettingsPageViewModel @Inject constructor(
 
     fun setDoubleTap(steps: Boolean, zoom: DoubleTapZoom) = admit(SettingsPageAction.DoubleTap(steps, zoom))
 
+    fun setAlbumCovers(covers: AlbumCovers) = admit(SettingsPageAction.Covers(covers))
+
     fun setAskHowToShare(enabled: Boolean) {
         if (enabled && mutableState.value.preferences?.shareChoice != null) admit(SettingsPageAction.AskHowToShare)
     }
@@ -163,6 +167,7 @@ internal class SettingsPageViewModel @Inject constructor(
                 is SettingsPageAction.Toggle -> store.updateToggle(action.toggle, action.enabled)
                 is SettingsPageAction.Choice -> store.updateChoice(action.choice, action.value)
                 is SettingsPageAction.DoubleTap -> store.updateDoubleTapZoom(action.steps, action.zoom)
+                is SettingsPageAction.Covers -> store.updateAlbumCovers(action.covers)
             }
             mutableState.update {
                 it.copy(
@@ -259,6 +264,7 @@ fun SettingsPageRoute(
             onSetToggle = model::setToggle,
             onSelectChoice = model::selectChoice,
             onSetDoubleTap = model::setDoubleTap,
+            onSetAlbumCovers = model::setAlbumCovers,
             onRetry = model::retry,
         ),
     )

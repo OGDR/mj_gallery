@@ -4,6 +4,7 @@ import com.mudlej.mjgallery.media.VideoResumePolicy
 import com.mudlej.mjgallery.media.ViewerVideoState
 import com.mudlej.mjgallery.preferences.AppPreferences
 import com.mudlej.mjgallery.preferences.AppToggle
+import com.mudlej.mjgallery.preferences.DoubleTapZoom
 import com.mudlej.mjgallery.preferences.VideoResume
 import com.mudlej.mjgallery.preferences.VideoStart
 
@@ -12,8 +13,8 @@ data class ViewerSettings(
     val videoResume: VideoResumePolicy = VideoResumePolicy.UNTIL_EXIT,
     val seekStepSeconds: Int = 5,
     val keepScreenOn: Boolean = true,
-    val doubleTapZoom: Float = 2f,
-    val doubleTapSteps: Boolean = true,
+    val doubleTapZoom: Float = DoubleTapZoom.FILL.scale,
+    val doubleTapSteps: Boolean = false,
     val animatedAutoplay: Boolean = true,
     val keepSystemBars: Boolean = false,
 ) {

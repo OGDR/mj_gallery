@@ -124,6 +124,12 @@ internal object SettingsCatalog {
             keywordsResource = R.string.settings_keywords_pinned_marker,
         ),
         SettingCatalogItem(
+            target = SettingTarget.ALBUM_COVERS,
+            titleResource = R.string.settings_album_covers,
+            summaryResource = R.string.settings_album_covers_summary,
+            keywordsResource = R.string.settings_keywords_album_covers,
+        ),
+        SettingCatalogItem(
             target = SettingTarget.ALBUMS_GRID,
             titleResource = R.string.settings_grid_albums,
             summaryResource = R.string.settings_grid_albums_summary,
@@ -218,6 +224,7 @@ internal object SettingsCatalog {
             SettingTarget.ALBUM_CONTENT_GRID,
             SettingTarget.FOLDER_MEDIA_GRID,
             SettingTarget.PINNED_MARKER,
+            SettingTarget.ALBUM_COVERS,
             SettingTarget.ALBUM_JUMP_BACK,
             SettingTarget.MEDIA_BADGES,
             SettingTarget.LAST_VIEWED_LABEL,
@@ -330,5 +337,6 @@ internal val SettingTarget.row: SettingTarget
     get() = when (this) {
         SettingTarget.EXPANDED_GRID -> SettingTarget.COMPACT_GRID
         SettingTarget.ALBUMS_LAYOUT -> SettingTarget.ALBUMS_GRID
+        SettingTarget.ALBUM_COVER_CORNERS -> SettingTarget.ALBUM_COVERS
         else -> this
     }

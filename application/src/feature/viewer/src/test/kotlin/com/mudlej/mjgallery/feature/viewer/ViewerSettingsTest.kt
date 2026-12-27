@@ -20,14 +20,14 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class ViewerSettingsTest {
-    @Test fun `untouched preferences give the viewer it had before the settings existed`() {
+    @Test fun `untouched preferences give the default viewer`() {
         val settings = AppPreferences().viewerSettings()
         assertEquals(ViewerSettings(), settings)
         assertEquals(VideoStart.TAP, settings.videoStart)
         assertEquals(VideoResumePolicy.UNTIL_EXIT, settings.videoResume)
         assertEquals(5, settings.seekStepSeconds)
-        assertEquals(2f, settings.doubleTapZoom)
-        assertTrue(settings.doubleTapSteps)
+        assertEquals(DoubleTapZoom.FILL.scale, settings.doubleTapZoom)
+        assertFalse(settings.doubleTapSteps)
         assertTrue(settings.animatedAutoplay)
         assertFalse(settings.keepSystemBars)
     }
@@ -35,13 +35,13 @@ class ViewerSettingsTest {
     @Test fun `every stored choice and switch reaches the viewer`() {
         val settings = AppPreferences(
             toggles = mapOf(AppToggle.VIEWER_SYSTEM_BARS to true, AppToggle.VIDEO_KEEP_SCREEN_ON to false,
-                AppToggle.ANIMATED_AUTOPLAY to false, AppToggle.DOUBLE_TAP_STEPS to false),
+                AppToggle.ANIMATED_AUTOPLAY to false, AppToggle.DOUBLE_TAP_STEPS to true),
             choices = mapOf(AppChoice.VIDEO_START to VideoStart.AUTOPLAY_MUTED.name,
                 AppChoice.VIDEO_RESUME to VideoResume.REMEMBER.name, AppChoice.DOUBLE_TAP_ZOOM to DoubleTapZoom.X4.name,
                 AppChoice.SEEK_STEP to SeekStep.S15.name),
         ).viewerSettings()
         assertEquals(ViewerSettings(VideoStart.AUTOPLAY_MUTED, VideoResumePolicy.REMEMBER, 15, keepScreenOn = false,
-            doubleTapZoom = 4f, doubleTapSteps = false, animatedAutoplay = false, keepSystemBars = true), settings)
+            doubleTapZoom = 4f, doubleTapSteps = true, animatedAutoplay = false, keepSystemBars = true), settings)
         assertEquals(VideoResumePolicy.RESTART,
             AppPreferences(choices = mapOf(AppChoice.VIDEO_RESUME to VideoResume.RESTART.name)).viewerSettings().videoResume)
         assertEquals(3f,
