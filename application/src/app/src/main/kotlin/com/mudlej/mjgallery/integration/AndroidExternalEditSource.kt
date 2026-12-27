@@ -1,5 +1,6 @@
 package com.mudlej.mjgallery.integration
 
+import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
@@ -46,6 +47,7 @@ class ExternalEditSources @Inject constructor(
     suspend fun resolve(uri: Uri?): ExternalEditOutcome = resolver(uri).resolve(uri?.editUri())
 
     suspend fun view(uri: Uri?, secure: Boolean = false, picked: Boolean = false): ViewTarget {
+        if (picked && (uri == null || pickedHidden(uri))) return ViewTarget.Refused
         val outcome = ExternalEditResolver(ownEditAuthorities(context.packageName), Source(uri), { true }, { null })
             .resolve(uri?.editUri())
         val tile = ((outcome as? ExternalEditOutcome.Open)?.item as? EditSubject.Library)?.tile
@@ -65,6 +67,23 @@ class ExternalEditSources @Inject constructor(
         } catch (error: RuntimeException) {
             if (error is CancellationException) throw error
             null
+        }
+    }
+
+    private suspend fun pickedHidden(uri: Uri): Boolean = withContext(Dispatchers.IO) {
+        try {
+            context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.VOLUME_NAME, MediaStore.MediaColumns.RELATIVE_PATH,
+                MediaStore.MediaColumns.DATE_ADDED), null, null, null).let(::checkNotNull).use { cursor ->
+                check(cursor.moveToFirst())
+                val volume = cursor.getString(0)
+                val kind = if ("video" in uri.pathSegments) MediaKind.VIDEO else MediaKind.IMAGE
+                val key = checkNotNull(MediaKey.create(volume, kind, ContentUris.parseId(uri)).getOrNull())
+                val album = cursor.getString(1)?.let { AlbumId(volume, it) }
+                checkNotNull(hidden.isMarkedHidden(key, cursor.getLong(2), album).getOrNull())
+            }
+        } catch (error: RuntimeException) {
+            if (error is CancellationException) throw error
+            true
         }
     }
 

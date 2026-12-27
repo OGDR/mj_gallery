@@ -107,6 +107,30 @@ class OpenWithoutItemInstalledTest {
         }
     }
 
+    @Test fun aPhotoHiddenWhileOnScreenDoesNotComeBackWhenRecreated() {
+        assumeTrue(Build.VERSION.SDK_INT >= 31)
+        val item = photo(1)
+        val hiddenKey = key(item, MediaKind.IMAGE)
+        val hidden = hiddenMedia(item)
+        open(Intent.ACTION_VIEW)
+        assertTrue(await { resumed().singleOrNull() is MainActivity })
+        try {
+            assertTrue(await { runBlocking { hidden.hide(listOf(hiddenKey)) } == 1 })
+            runBlocking { hidden.unhide(listOf(hiddenKey)) }
+            finishAll()
+            withoutMediaManagement()
+            ActivityScenario.launch<OpenIntentActivity>(intent(MediaStore.ACTION_REVIEW)).use { scenario ->
+                assertTrue(device.wait(Until.hasObject(By.textContains("$token-1")), 10_000))
+                assertEquals(1, runBlocking { hidden.hide(listOf(hiddenKey)) })
+                scenario.onActivity { it.recreate() }
+                SystemClock.sleep(2_000)
+                assertTrue("A hidden photo must close", resumed().isEmpty())
+            }
+        } finally {
+            runBlocking { hidden.unhide(listOf(hiddenKey)) }
+        }
+    }
+
     @Test fun aCameraReviewPrefersTheCameraFolder() {
         val shot = key(photo(1), MediaKind.IMAGE)
         photo(2, "Pictures/$token/")
@@ -149,6 +173,7 @@ class OpenWithoutItemInstalledTest {
 
     private fun withoutMediaManagement() {
         device.executeShellCommand("appops set --uid ${context.packageName} MANAGE_MEDIA default")
+        check(!MediaStore.canManageMedia(context)) { "Media management is still granted" }
     }
 
     private fun intent(action: String) = Intent(action).setClass(context, OpenIntentActivity::class.java).setType("image/jpeg")
