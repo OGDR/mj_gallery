@@ -322,11 +322,17 @@
     <string name="settings_whats_new_wallpaper_body">عيّن صورة كخلفية للشاشة من قائمة العارض.</string>
     <string name="settings_whats_new_zoom_title">ملء الشاشة بالنقر المزدوج</string>
     <string name="settings_whats_new_zoom_body">النقرة المزدوجة تملأ الشاشة، والتالية تعيدها. اختر التكبير على مراحل أو مستوى ثابتًا من الإعدادات.</string>
+    <string name="settings_whats_new_covers_title">أغلفة الألبومات</string>
+    <string name="settings_whats_new_covers_body">اختر أغلفة مربعة أو طولية أو عرضية، ومدى استدارة زواياها، من الإعدادات.</string>
+    <string name="settings_whats_new_open_album_title">فتح في الألبوم</string>
+    <string name="settings_whats_new_open_album_body">انتقل من الصورة في العارض إلى مكانها في ألبومها.</string>
+    <string name="settings_whats_new_story_zoom_title">التكبير في الذكريات</string>
+    <string name="settings_whats_new_story_zoom_body">باعد بين إصبعيك على صورة في القصة لتكبيرها. تنتظر القصة حتى تعيد الصورة إلى حجمها.</string>
     <string name="settings_whats_new_grids_title">إعدادات شبكة أبسط</string>
     <string name="settings_whats_new_grids_body">إعداد واحد لكل صفحة لحجم الشبكة على الشاشات الضيقة والعريضة.</string>
     <string name="settings_whats_new_menus_title">قوائم أقصر</string>
     <string name="settings_whats_new_menus_body">صار النسخ والنقل في صف واحد، ويذكر التثبيت أين تُثبَّت الصورة، وتنتهي قائمة العارض بالنقل إلى المهملات.</string>
     <string name="settings_whats_new_fixes_title">إصلاحات</string>
-    <string name="settings_whats_new_fixes_body">يعرض المخطط الزمني مؤشر تحميل عند تحميل مكتبتك أول مرة، ولم تعد المجلدات تبقى على التحميل بعد تشغيل الشاشة من جديد.</string>
+    <string name="settings_whats_new_fixes_body">يعرض المخطط الزمني مؤشر تحميل عند تحميل مكتبتك أول مرة، ولم تعد المجلدات تبقى على التحميل بعد تشغيل الشاشة من جديد. تظهر الصور بألوانها الطبيعية على هواتف أندرويد 12 و13 ذات الشاشات واسعة الألوان. يمكن حفظ عدد أكبر من مقاطع الفيديو المعدّلة، ولم يعد استبدال الأصل يواصل الانتظار بعد أن يصبح الملف الجديد في مكانه.</string>
     <string name="settings_diagnostic_store_unavailable">سجل الأخطاء غير متاح على هذا الجهاز.</string>
 </resources>

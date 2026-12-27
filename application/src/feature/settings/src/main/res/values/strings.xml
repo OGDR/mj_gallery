@@ -310,11 +310,17 @@
     <string name="settings_whats_new_wallpaper_body">Set a photo as your wallpaper from the viewer menu.</string>
     <string name="settings_whats_new_zoom_title">Double-tap to fill the screen</string>
     <string name="settings_whats_new_zoom_body">A double tap fills the screen, and the next one goes back. Choose zooming in steps or a fixed level in Settings.</string>
+    <string name="settings_whats_new_covers_title">Album covers</string>
+    <string name="settings_whats_new_covers_body">Choose square, tall or wide covers, and how round their corners are, in Settings.</string>
+    <string name="settings_whats_new_open_album_title">Open in album</string>
+    <string name="settings_whats_new_open_album_body">Go from a photo in the viewer to its place in its album.</string>
+    <string name="settings_whats_new_story_zoom_title">Zoom in Memories</string>
+    <string name="settings_whats_new_story_zoom_body">Pinch a photo in a story to zoom in. The story waits until you zoom back out.</string>
     <string name="settings_whats_new_grids_title">Simpler grid settings</string>
     <string name="settings_whats_new_grids_body">One setting per page for the grid size on narrow and wide screens.</string>
     <string name="settings_whats_new_menus_title">Shorter menus</string>
     <string name="settings_whats_new_menus_body">Copy and Move share one row, Pin says where the photo is pinned, and the viewer menu ends with Move to Trash.</string>
     <string name="settings_whats_new_fixes_title">Fixes</string>
-    <string name="settings_whats_new_fixes_body">The Timeline shows a loading indicator the first time your library loads, and Folders no longer stay on loading after the screen turns back on.</string>
+    <string name="settings_whats_new_fixes_body">The Timeline shows a loading indicator the first time your library loads, and Folders no longer stay on loading after the screen turns back on. Photos show their normal colors on Android 12 and 13 phones with wide-color screens. More edited videos can be saved, and Replace original no longer keeps waiting after the new file is in place.</string>
     <string name="settings_diagnostic_store_unavailable">The error log is unavailable on this device.</string>
 </resources>

@@ -1,9 +1,12 @@
 MJ Gallery 1.2.0:
-• Favorites: tap the heart in the viewer, then find them at the top of Memories or in Search
-• Pin albums, folders and photos to keep them at the top
-• Add folders to a Shortcuts section at the top of Folders
+• Favorites: tap the heart in the viewer, find them in Memories or Search
+• Pin albums, folders and photos to the top
+• Add shortcuts to folders
 • Swipe a photo down to close it
-• Set a photo as wallpaper from the viewer
-• Double tap zooms in steps. Choose the style and level in Settings
-• Shorter menus, and one dialog for each grid size
+• Double tap to fill the screen
+• Choose the shape and corners of album covers
+• Open in album and Set as wallpaper in the viewer
+• Pinch to zoom in Memories stories
+• Photo colors fixed on some Android 12 and 13 phones
+• More edited videos can be saved
 • Loading fixes for the Timeline and Folders
