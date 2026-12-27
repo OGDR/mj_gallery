@@ -168,7 +168,7 @@ class ViewerActivity : AppCompatActivity() {
         }
         enableEdgeToEdge()
         chrome(true)
-        model.open(request)
+        model.open(request, intent.getBooleanExtra(EXTRA_FROM_ANOTHER_APP, false))
         val selected = checkNotNull(model.state.value.request)
         handoff = images.takeOpening(intent.getStringExtra(EXTRA_HANDOFF), selected.item)
         val transferred = handoff
@@ -355,8 +355,10 @@ class ViewerActivity : AppCompatActivity() {
         const val EXTRA_REQUEST = "com.mudlej.mjgallery.VIEWER_REQUEST"
         const val EXTRA_OPEN_FAVORITES = "com.mudlej.mjgallery.VIEWER_OPEN_FAVORITES"
         private const val EXTRA_HANDOFF = "com.mudlej.mjgallery.VIEWER_FRAME"
-        fun intent(context: Context, request: MediaViewingRequest, handoff: String? = null): Intent =
+        private const val EXTRA_FROM_ANOTHER_APP = "com.mudlej.mjgallery.VIEWER_FROM_ANOTHER_APP"
+        fun intent(context: Context, request: MediaViewingRequest, handoff: String? = null, fromAnotherApp: Boolean = false): Intent =
             Intent(context, ViewerActivity::class.java).putExtra(EXTRA_REQUEST, request.toViewerBundle())
                 .putExtra(EXTRA_HANDOFF, handoff)
+                .putExtra(EXTRA_FROM_ANOTHER_APP, fromAnotherApp)
     }
 }

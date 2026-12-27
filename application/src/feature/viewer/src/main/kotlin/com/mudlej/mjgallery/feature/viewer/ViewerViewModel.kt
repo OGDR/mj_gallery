@@ -12,9 +12,12 @@ import com.mudlej.mjgallery.domain.media.mediaPositionComparator
 import com.mudlej.mjgallery.domain.media.position
 import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
 import com.mudlej.mjgallery.library.HiddenMedia
+import com.mudlej.mjgallery.library.LibraryCoordinator
+import com.mudlej.mjgallery.library.LibraryState
 import com.mudlej.mjgallery.preferences.PreferenceLoadState
 import com.mudlej.mjgallery.preferences.PreferenceStore
 import com.mudlej.mjgallery.preferences.nextHideTip
+import com.mudlej.mjgallery.library.TimelineReaderFailure
 import com.mudlej.mjgallery.library.ViewerReader
 import com.mudlej.mjgallery.library.MutationOperation
 import com.mudlej.mjgallery.library.MutationItemStatus
@@ -30,6 +33,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.NonCancellable
@@ -61,6 +65,7 @@ class ViewerViewModel internal constructor(
     images: PreviewLoader,
     private val encode: (MediaViewingRequest) -> Bundle?,
     private val preferences: PreferenceStore? = null,
+    private val awaitReadable: suspend () -> Unit = {},
 ) : ViewModel() {
     @Inject constructor(
         saved: SavedStateHandle,
@@ -70,7 +75,9 @@ class ViewerViewModel internal constructor(
         gifFactory: AnimatedMediaEngineFactory,
         images: PreviewLoader,
         preferences: PreferenceStore,
-    ) : this(saved, reader, hidden, videoFactory, gifFactory, images, { it.toViewerBundle() }, preferences)
+        library: LibraryCoordinator,
+    ) : this(saved, reader, hidden, videoFactory, gifFactory, images, { it.toViewerBundle() }, preferences,
+        { library.state.first { it != LibraryState.Bootstrapping } })
 
     private val mutableState = MutableStateFlow(ViewerState())
     val state = mutableState.asStateFlow()
@@ -108,6 +115,7 @@ class ViewerViewModel internal constructor(
     private var observationEpoch = 0L
     private var closed = false
     private var unavailable = saved.get<Boolean>("viewer.unavailable") ?: false
+    private var arriving = saved.get<Boolean>("viewer.arriving") ?: false
     private var leftByChange: com.mudlej.mjgallery.domain.media.MediaKey? = null
     private var advanceAfterRemoval = saved.get<Boolean>("viewer.advanceAfterRemoval") ?: false
     private val retention = PinnedViewerRetention()
@@ -146,13 +154,19 @@ class ViewerViewModel internal constructor(
         else still.clear()
     }
 
-    fun open(initial: MediaViewingRequest) {
+    fun open(initial: MediaViewingRequest, fromAnotherApp: Boolean = false) {
         if (closed || state.value.request != null) return
         val restored = saved.get<Bundle>("viewer.request")?.viewerRequest()
+        if (restored == null) arriving(fromAnotherApp)
         val request = restored ?: initial
         mutableState.value = ViewerState(request, listOf(ViewerPage(request.item,
             if (unavailable) ViewerPageAvailability.UNAVAILABLE else ViewerPageAvailability.AVAILABLE)))
         observe(request)
+    }
+
+    private fun arriving(value: Boolean) {
+        arriving = value
+        saved["viewer.arriving"] = value
     }
 
     fun select(settled: MediaTile, presented: ViewerFrame? = null) {
@@ -166,6 +180,7 @@ class ViewerViewModel internal constructor(
         saved["viewer.advanceAfterRemoval"] = false
         unavailable = false
         saved["viewer.unavailable"] = false
+        arriving(false)
         val request = checkNotNull(state.request).copy(item = source)
         playback.select(null)
         beginStill(source, presented, alreadyPresented = page?.availability == ViewerPageAvailability.AVAILABLE)
@@ -317,8 +332,16 @@ class ViewerViewModel internal constructor(
                     retention.fallbacks(request.item.key, if (state.value.failed) anchors else state.value.pages).map { it.position(field) })
                 else -> reader.observe(request.collection, request.item.position(field))
             }
+            var waiting = false
             windows.collect { result ->
                 settingsLoaded?.join()
+                if (arriving && result.isRight()) {
+                    if (!state.value.confirmed) {
+                        still.suspendAdmission()
+                        waiting = true
+                    }
+                    awaitReadable()
+                }
                 val selected = state.value.request?.item
                 if (closed || state.value.exitRequested || epoch != observationEpoch || selected?.key != request.item.key ||
                     selected.generationModified != request.item.generationModified || selected.size != request.item.size) return@collect
@@ -334,6 +357,15 @@ class ViewerViewModel internal constructor(
                         if (unavailable) {
                             mutableState.value = state.value.copy(failed = false,
                                 pages = listOf(ViewerPage(request.item, ViewerPageAvailability.UNAVAILABLE)))
+                            return@collect
+                        }
+                        if (arriving && result.value in LIBRARY_UPDATING) {
+                            if (!state.value.confirmed) {
+                                still.suspendAdmission()
+                                waiting = true
+                                mutableState.value = state.value.copy(failed = false,
+                                    pages = listOf(ViewerPage(request.item, ViewerPageAvailability.WAITING)))
+                            }
                             return@collect
                         }
                         if (!state.value.failed) {
@@ -370,10 +402,13 @@ class ViewerViewModel internal constructor(
                         }
                         if (leftByChange != null && (window.before + window.after).any { it.key == leftByChange }) leftByChange = null
                         val shown = window.current ?: window.left
-                        if (shown == null) unavailable = true
+                        if (arriving && (waiting || still.state.value.failed)) beginStill(request.item)
+                        waiting = false
+                        if (shown != null) arriving(false)
+                        if (shown == null) unavailable = !arriving
                         else if (request.collection.membership is MediaCollectionMembership.Pinned) unavailable = false
                         saved["viewer.unavailable"] = unavailable
-                        val current = if (unavailable) request.item else checkNotNull(shown)
+                        val current = if (unavailable) request.item else shown ?: request.item
                         val updated = request.copy(item = current)
                         val pages = window.before.map { ViewerPage(it) } +
                             ViewerPage(current, if (unavailable) ViewerPageAvailability.UNAVAILABLE else ViewerPageAvailability.AVAILABLE) +
@@ -423,5 +458,6 @@ class ViewerViewModel internal constructor(
 }
 
 private const val SETTINGS_WAIT_MS = 1_000L
+private val LIBRARY_UPDATING = setOf(TimelineReaderFailure.NOT_READY, TimelineReaderFailure.STALE_GENERATION)
 
 internal fun MediaCollectionMembership.unhidesItems(): Boolean = this is MediaCollectionMembership.Hidden && album == null

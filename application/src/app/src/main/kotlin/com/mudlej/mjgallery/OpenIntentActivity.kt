@@ -65,7 +65,8 @@ class OpenIntentActivity : AppCompatActivity() {
                 is ViewTarget.Library -> {
                     val membership = target.album?.let { MediaCollectionMembership.Album(it) } ?: MediaCollectionMembership.Timeline
                     val collection = MediaCollection(membership)
-                    startActivity(ViewerActivity.intent(this@OpenIntentActivity, MediaViewingRequest(collection, target.tile)))
+                    startActivity(ViewerActivity.intent(this@OpenIntentActivity, MediaViewingRequest(collection, target.tile),
+                        fromAnotherApp = true))
                     finish()
                 }
                 ViewTarget.Outside -> if (restored || readable(uri)) showOutside(uri, secure) else refuse()

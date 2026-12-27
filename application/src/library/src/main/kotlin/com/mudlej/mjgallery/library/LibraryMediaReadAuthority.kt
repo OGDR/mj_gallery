@@ -57,6 +57,12 @@ class LibraryMediaReadAuthority internal constructor(
         return record.permit.takeIf { it == current && record.scope == ready.scope }
     }
 
+    private data class Observed(
+        val current: Pair<Pair<PreviewReadSnapshot, com.mudlej.mjgallery.domain.media.MediaAccessScope>, Long>?,
+        val listed: Boolean,
+        val unlistedState: Pair<com.mudlej.mjgallery.domain.media.MediaAccessScope, LibraryVisibility?>?,
+    )
+
     private fun remember(source: MediaReadIdentity, permit: MediaReadPermit, scope: com.mudlej.mjgallery.domain.media.MediaAccessScope) {
         synchronized(verified) { verified[source] = VerifiedRead(permit, scope) }
     }
@@ -69,17 +75,24 @@ class LibraryMediaReadAuthority internal constructor(
     override fun observe(source: MediaReadIdentity): Flow<MediaReadPermit?> = flow {
         var previous: Pair<PreviewReadSnapshot, com.mudlej.mjgallery.domain.media.MediaAccessScope>? = null
         var granted = false
+        var listed = false
         emitAll(combine(
             states.map { (it as? LibraryState.Ready)?.let { ready -> ready.scope to ready.visibility } }.distinctUntilChanged(),
             snapshots(source).distinctUntilChanged(),
         ) { state, row ->
-            row?.takeIf { state != null && state.first == permissions.currentScope() && state.first.allows(source.key.kind) &&
+            val current = row?.takeIf { state != null && state.first == permissions.currentScope() && state.first.allows(source.key.kind) &&
                 state.second?.accessEpoch == row.accessEpoch && state.second?.volumeVersions?.get(source.key.volumeName) == row.volumeVersion &&
                 row.size == source.size && (row.generationModified == source.generationModified || row.storeGeneration == source.generationModified)
             }?.let { (it.copy(generationModified = source.generationModified, storeGeneration = source.generationModified) to
                 checkNotNull(state).first) to it.storeGeneration }
+            Observed(current, row != null, state.takeIf { row == null })
         }.distinctUntilChanged().transformLatest { observed ->
-            val current = observed?.first
+            val current = observed.current?.first
+            listed = listed || observed.listed
+            if (!listed && observed.unlistedState != null && source.context == MediaReadContext.ACTIVE) {
+                emit(authorize(source).getOrNull())
+                return@transformLatest
+            }
             if (current != null && current == previous && granted) return@transformLatest
             if (current == null || previous != null && previous != current) {
                 forget(source)
