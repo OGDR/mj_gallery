@@ -136,6 +136,45 @@ class LibraryMediaReadAuthorityTest {
         } finally { job.cancel() }
     }
 
+    @Test fun `a source the library has not listed yet is readable while the provider has it`() = runBlocking {
+        val fixture = Fixture()
+        val listed = fixture.snapshot.value
+        fixture.snapshot.value = null
+        val events = Channel<MediaReadPermit?>(Channel.UNLIMITED)
+        val job = launch { fixture.authority.observe(fixture.source).collect { events.send(it) } }
+        val permit = MediaReadPermit("volume-v1", 1)
+        assertEquals(permit, withTimeout(2000) { events.receive() })
+        fixture.snapshot.value = listed
+        assertEquals(permit, withTimeout(2000) { events.receive() })
+        fixture.snapshot.value = null
+        assertNull(withTimeout(2000) { events.receive() })
+        assertNull(fixture.authority.currentPermit(fixture.source))
+        fixture.state.value = fixture.ready.copy(visibility = LibraryVisibility(1, mapOf("external_primary" to "volume-v1", "sd" to "v")))
+        repeat(20) { yield() }
+        assertNull(events.tryReceive().getOrNull())
+        job.cancel(); job.join()
+    }
+
+    @Test fun `an unlisted source stays unreadable without the provider or a ready library`() = runBlocking {
+        for (change in listOf<(Fixture) -> Unit>(
+            { it.row = null },
+            { it.row = it.row!!.copy(isPending = true) },
+            { it.row = it.row!!.copy(isTrashed = true) },
+            { it.row = it.row!!.copy(generationModified = 3) },
+            { it.scope = MediaAccessScope(MediaGrant.DENIED, MediaGrant.DENIED) },
+            { it.state.value = LibraryState.Bootstrapping },
+            { it.snapshot.value = com.mudlej.mjgallery.library.db.PreviewReadSnapshot(3, it.source.size, 1, "volume-v1") },
+        )) {
+            val fixture = Fixture()
+            fixture.snapshot.value = null
+            change(fixture)
+            val events = Channel<MediaReadPermit?>(Channel.UNLIMITED)
+            val job = launch { fixture.authority.observe(fixture.source).collect { events.send(it) } }
+            assertNull(withTimeout(2000) { events.receive() })
+            job.cancel(); job.join()
+        }
+    }
+
     @Test fun `provider mutation after exact row capture cannot authorize stale pixels`() = runBlocking {
         val fixture = Fixture()
         fixture.afterRead = { fixture.generation++ }

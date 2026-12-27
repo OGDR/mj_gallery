@@ -24,9 +24,9 @@ import com.mudlej.mjgallery.library.ViewerWindow
 import com.mudlej.mjgallery.media.PreviewLoader
 import com.mudlej.mjgallery.media.ViewerFrame
 import com.mudlej.mjgallery.media.ViewerMediaFailure
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -37,6 +37,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -45,6 +46,7 @@ class ViewerArrivingTest {
     private val taken = tile(3, "IMG_3.jpg", 900)
     private val older = tile(2, "IMG_2.jpg", 100)
     private val library = MutableStateFlow<Either<TimelineReaderFailure, ViewerWindow>>(missing(1))
+    private var readable = true
 
     @BeforeEach fun mainDispatcher() { Dispatchers.setMain(UnconfinedTestDispatcher()) }
     @AfterEach fun resetDispatcher() { Dispatchers.resetMain() }
@@ -64,11 +66,54 @@ class ViewerArrivingTest {
         model.close()
     }
 
-    @Test fun `it shows while the library is not ready`() {
+    @Test fun `it waits for the library to be ready and then loads`() {
         library.value = TimelineReaderFailure.NOT_READY.left()
+        readable = false
         val model = opened(fromAnotherApp = true)
         assertFalse(model.state.value.failed)
-        assertEquals(listOf(ViewerPage(taken)), model.state.value.pages)
+        assertFalse(model.stillState.value.failed)
+        assertEquals(listOf(ViewerPage(taken, ViewerPageAvailability.WAITING)), model.state.value.pages)
+
+        readable = true
+        library.value = missing(2)
+        assertEquals(listOf(ViewerPage(taken), ViewerPage(older)), model.state.value.pages)
+        assertTrue(model.stillState.value.ready)
+        model.close()
+    }
+
+    @Test fun `a listed photo waits until the library can be read`() {
+        library.value = listed(1)
+        readable = false
+        val announced = CompletableDeferred<Unit>()
+        val model = opened(fromAnotherApp = true) { announced.await() }
+        assertFalse(model.stillState.value.failed)
+
+        readable = true
+        announced.complete(Unit)
+        assertTrue(model.stillState.value.ready)
+        assertEquals(listOf(ViewerPage(taken), ViewerPage(older)), model.state.value.pages)
+        model.close()
+    }
+
+    @Test fun `a first read that fails is tried again when the library lists the photo`() {
+        readable = false
+        val model = opened(fromAnotherApp = true)
+        assertTrue(model.stillState.value.failed)
+
+        readable = true
+        library.value = listed(2)
+        assertFalse(model.stillState.value.failed)
+        assertTrue(model.stillState.value.ready)
+        model.close()
+    }
+
+    @Test fun `a photo on screen stays while the library is updating`() {
+        val model = opened(fromAnotherApp = true)
+        assertTrue(model.stillState.value.ready)
+
+        library.value = TimelineReaderFailure.STALE_GENERATION.left()
+        assertTrue(model.stillState.value.ready)
+        assertEquals(listOf(ViewerPage(taken), ViewerPage(older)), model.state.value.pages)
         model.close()
     }
 
@@ -86,10 +131,11 @@ class ViewerArrivingTest {
         model.close()
     }
 
-    private fun opened(fromAnotherApp: Boolean): ViewerViewModel {
-        val model = model()
+    private fun opened(fromAnotherApp: Boolean, awaitReadable: suspend () -> Unit = {}): ViewerViewModel {
+        val model = model(awaitReadable)
         val request = MediaViewingRequest(MediaCollection(MediaCollectionMembership.Timeline, TimelineDirection.NEWEST_FIRST), taken)
         model.open(request, fromAnotherApp)
+        model.attach(20, 30)
         return model
     }
 
@@ -97,8 +143,8 @@ class ViewerArrivingTest {
 
     private fun listed(revision: Long) = ViewerWindow(emptyList(), taken, listOf(older), 0, 2, revision).right()
 
-    private fun model() = ViewerViewModel(SavedStateHandle(), Reader(), NoHidden, { error("No video") }, { error("No animation") },
-        Previews, { null }, null)
+    private fun model(awaitReadable: suspend () -> Unit) = ViewerViewModel(SavedStateHandle(), Reader(), NoHidden, { error("No video") }, { error("No animation") },
+        Previews(), { null }, null, awaitReadable)
 
     private fun tile(id: Long, name: String, size: Long) = MediaTile(MediaKey.create("external_primary", MediaKind.IMAGE, id).getOrNull()!!,
         name, "image/jpeg", 20, 30, 0, 1_700_000_000_000, 1_700_000_000_000, 1, size)
@@ -117,13 +163,17 @@ class ViewerArrivingTest {
         override fun observeAlbum(album: AlbumId): Flow<Either<TimelineReaderFailure, HiddenAlbumContent>> = flowOf()
     }
 
-    private object Previews : PreviewLoader {
+    private inner class Previews : PreviewLoader {
         override fun cached(source: MediaTile, width: Int, height: Int): ViewerFrame? = null
         override suspend fun prepare(source: MediaTile, width: Int, height: Int): Either<ViewerMediaFailure, ViewerFrame> =
-            awaitCancellation()
+            if (readable) Frame(source).right() else ViewerMediaFailure.UNAVAILABLE.left()
         override fun offerOpening(frame: ViewerFrame): String = error("Not browser admission")
         override fun takeOpening(id: String?, source: MediaTile): ViewerFrame? = null
         override fun discardOpening(id: String?) = Unit
         @Composable override fun Fit(frame: ViewerFrame, modifier: Modifier) = Unit
+    }
+
+    private class Frame(override val source: MediaTile) : ViewerFrame {
+        override fun fits(width: Int, height: Int) = true
     }
 }
