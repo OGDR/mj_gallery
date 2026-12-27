@@ -251,6 +251,11 @@ internal class DataStorePreferenceStore(
             it[stringPreferencesKey(AppChoice.DOUBLE_TAP_ZOOM.key)] = zoom.name
         }
 
+    override suspend fun updateAlbumCovers(covers: AlbumCovers): Either<PreferenceUpdateFailure, Unit> = update {
+        it[stringPreferencesKey(AppChoice.ALBUM_COVER_SHAPE.key)] = covers.shape.name
+        it[stringPreferencesKey(AppChoice.ALBUM_COVER_CORNERS.key)] = covers.corners.name
+    }
+
     override suspend fun recordHideTipShown(): Either<PreferenceUpdateFailure, Unit> = update {
         it[Keys.hideTipShown] = (it[Keys.hideTipShown] ?: 0).coerceAtLeast(0).let { shown ->
             if (shown == Int.MAX_VALUE) shown else shown + 1

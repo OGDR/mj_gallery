@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.mudlej.mjgallery.domain.navigation.SettingTarget
+import com.mudlej.mjgallery.preferences.AlbumCoverCorners
+import com.mudlej.mjgallery.preferences.AlbumCoverShape
 import com.mudlej.mjgallery.preferences.AppChoice
 import com.mudlej.mjgallery.preferences.AppToggle
 import com.mudlej.mjgallery.preferences.DoubleTapZoom
@@ -37,6 +39,8 @@ internal val SettingTarget.choice: AppChoice?
         SettingTarget.DOUBLE_TAP_ZOOM -> AppChoice.DOUBLE_TAP_ZOOM
         SettingTarget.MEMORY_PHOTO_TIME -> AppChoice.MEMORY_PHOTO_TIME
         SettingTarget.PINNED_MARKER -> AppChoice.PINNED_MARKER
+        SettingTarget.ALBUM_COVERS -> AppChoice.ALBUM_COVER_SHAPE
+        SettingTarget.ALBUM_COVER_CORNERS -> AppChoice.ALBUM_COVER_CORNERS
         else -> null
     }
 
@@ -65,6 +69,14 @@ internal fun choiceLabel(value: Enum<*>): Int = when (value) {
     StartPage.MEMORIES -> R.string.settings_start_memories
     PinnedMarker.PIN -> R.string.settings_pinned_marker_pin
     PinnedMarker.GLOW -> R.string.settings_pinned_marker_glow
+    AlbumCoverShape.SQUARE -> R.string.settings_album_covers_square
+    AlbumCoverShape.TALL -> R.string.settings_album_covers_tall
+    AlbumCoverShape.WIDE -> R.string.settings_album_covers_wide
+    AlbumCoverCorners.NONE -> R.string.settings_album_covers_corners_none
+    AlbumCoverCorners.SMALL -> R.string.settings_album_covers_corners_small
+    AlbumCoverCorners.MEDIUM -> R.string.settings_album_covers_corners_medium
+    AlbumCoverCorners.LARGE -> R.string.settings_album_covers_corners_large
+    AlbumCoverCorners.EXTRA_LARGE -> R.string.settings_album_covers_corners_extra_large
     else -> error("No label for $value")
 }
 

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.mudlej.mjgallery.diagnostics.DiagnosticExportReview
 import com.mudlej.mjgallery.domain.navigation.SettingTarget
 import com.mudlej.mjgallery.domain.navigation.SettingsPage
+import com.mudlej.mjgallery.preferences.AlbumCovers
 import com.mudlej.mjgallery.preferences.AppChoice
 import com.mudlej.mjgallery.preferences.AppLocale
 import com.mudlej.mjgallery.preferences.AppPalette
@@ -81,6 +82,7 @@ data class SettingsPageCallbacks(
     val onSetToggle: (AppToggle, Boolean) -> Unit = { _, _ -> },
     val onSelectChoice: (AppChoice, Enum<*>) -> Unit = { _, _ -> },
     val onSetDoubleTap: (Boolean, DoubleTapZoom) -> Unit = { _, _ -> },
+    val onSetAlbumCovers: (AlbumCovers) -> Unit = {},
     val onRetry: () -> Unit = {},
 )
 @Immutable

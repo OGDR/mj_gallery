@@ -7,7 +7,7 @@ import me.saket.telephoto.zoomable.ZoomableState
 import kotlin.math.max
 
 private const val FILL_STEP_MINIMUM = 1.25f
-private const val FILL_MINIMUM = 1.05f
+private const val FILL_MINIMUM = 1.5f
 private const val STEP_TOLERANCE = 0.05f
 
 internal fun fillZoom(contentWidth: Float, contentHeight: Float, viewportWidth: Float, viewportHeight: Float): Float {
@@ -22,7 +22,7 @@ internal fun doubleTapSteps(fill: Float, target: Float, steps: Boolean = true): 
     val fills = fill >= FILL_STEP_MINIMUM && fill < MAXIMUM_ZOOM
     val zoom = doubleTapTarget(target)
     return when {
-        target == FILL_TARGET && fill > FILL_MINIMUM && fill < MAXIMUM_ZOOM -> listOf(fill)
+        target == FILL_TARGET && fill >= FILL_MINIMUM && fill <= MAXIMUM_ZOOM -> listOf(fill)
         fills && steps -> listOf(fill, (fill * zoom).coerceAtMost(MAXIMUM_ZOOM))
         else -> listOf(zoom)
     }

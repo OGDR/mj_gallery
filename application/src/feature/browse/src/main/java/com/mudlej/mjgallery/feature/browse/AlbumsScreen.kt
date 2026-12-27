@@ -357,7 +357,8 @@ private fun AlbumsGrid(
             1
         }
         val density = LocalDensity.current
-        val tileEdgePx = collectionTileEdgePx(constraints.maxWidth, columns, density.density, layout)
+        val covers = LocalAlbumCovers.current
+        val tileEdgePx = collectionTileEdgePx(constraints.maxWidth, columns, density.density, layout, covers.shape)
         CollectionViewportDemandEffect(gridState, pageValues.map { value ->
             val summary = value.item.summary
             val source = coverPreview?.cachedSource(com.mudlej.mjgallery.library.CoverCollection.Album(summary.id), summary.cover) ?: summary.cover
@@ -408,7 +409,7 @@ private fun AlbumsGrid(
                         onTogglePin = onTogglePin,
                     )
                 } else if (layout == CollectionLayout.GRID) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(ALBUM_COVER_ASPECT_RATIO).clip(albumCoverShape(tileEdgePx))
+                    Box(Modifier.fillMaxWidth().aspectRatio(covers.shape.ratio).clip(albumCoverShape(tileEdgePx))
                         .background(MaterialTheme.colorScheme.surfaceContainerLow))
                 } else {
                     Box(Modifier.fillMaxWidth().height(80.dp))
@@ -480,7 +481,8 @@ private fun AlbumCard(
     val press by animateFloatAsState(if (pressed) 0.96f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
     val coverShape = albumCoverShape(tileEdgePx)
     val focusRing = if (focused) Modifier.border(MjSizes.focusStroke, MaterialTheme.colorScheme.primary, coverShape) else Modifier
-    val tileWidth = with(LocalDensity.current) { (tileEdgePx * ALBUM_COVER_ASPECT_RATIO).toDp() }
+    val coverRatio = LocalAlbumCovers.current.shape.ratio
+    val tileWidth = with(LocalDensity.current) { albumTileWidthPx(tileEdgePx, LocalAlbumCovers.current.shape).toDp() }
     val roomy = tileWidth >= 150.dp
     val pillText = if (roomy) countText else count
     val inset = if (roomy) 16.dp else if (tileWidth >= 96.dp) 10.dp else 6.dp
@@ -492,7 +494,7 @@ private fun AlbumCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(ALBUM_COVER_ASPECT_RATIO)
+                .aspectRatio(coverRatio)
                 .graphicsLayer {
                     scaleX = press
                     scaleY = press
@@ -552,8 +554,10 @@ private fun AlbumCard(
 @Composable
 private fun albumCoverShape(tileEdgePx: Int): RoundedCornerShape {
     val density = LocalDensity.current
-    return remember(tileEdgePx, density) {
-        RoundedCornerShape(with(density) { minOf(MjCorners.cover, (tileEdgePx * ALBUM_COVER_ASPECT_RATIO * 0.2f).toDp()) })
+    val covers = LocalAlbumCovers.current
+    return remember(tileEdgePx, density, covers) {
+        val shorterSide = with(density) { (tileEdgePx * minOf(covers.shape.ratio, 1f / covers.shape.ratio)).toDp() }
+        MjCorners.cover(shorterSide, covers.corners.roundness)
     }
 }
 private val ScrimColor = Color.Black.copy(alpha = 0.62f)

@@ -133,7 +133,7 @@ enum class AppToggle(val key: String, val default: Boolean) {
     VIEWER_SYSTEM_BARS("viewer_system_bars", false),
     VIDEO_KEEP_SCREEN_ON("video_keep_screen_on", true),
     ANIMATED_AUTOPLAY("animated_autoplay", true),
-    DOUBLE_TAP_STEPS("double_tap_steps", true),
+    DOUBLE_TAP_STEPS("double_tap_steps", false),
     ROOT_SWIPE("root_swipe", true),
     MEDIA_BADGES("media_badges", true),
     LAST_VIEWED_LABEL("last_viewed_label", true),
@@ -169,14 +169,27 @@ enum class StartPage(val root: RootDestination?) {
 enum class PinnedMarker { PIN, GLOW }
 
 @Serializable
+enum class AlbumCoverShape(val ratio: Float) { SQUARE(1f), TALL(3f / 4f), WIDE(4f / 3f) }
+
+@Serializable
+enum class AlbumCoverCorners(val roundness: Float) { NONE(0f), SMALL(0.2f), MEDIUM(0.42f), LARGE(0.7f), EXTRA_LARGE(1f) }
+
+data class AlbumCovers(
+    val shape: AlbumCoverShape = AlbumCoverShape.SQUARE,
+    val corners: AlbumCoverCorners = AlbumCoverCorners.EXTRA_LARGE,
+)
+
+@Serializable
 enum class AppChoice(val key: String, val default: Enum<*>) {
     VIDEO_START("video_start", VideoStart.TAP),
     VIDEO_RESUME("video_resume", VideoResume.UNTIL_EXIT),
-    DOUBLE_TAP_ZOOM("double_tap_zoom", DoubleTapZoom.X2),
+    DOUBLE_TAP_ZOOM("double_tap_zoom", DoubleTapZoom.FILL),
     SEEK_STEP("seek_step", SeekStep.S5),
     MEMORY_PHOTO_TIME("memory_photo_time", MemoryPhotoTime.S5),
     START_PAGE("start_page", StartPage.LAST_USED),
     PINNED_MARKER("pinned_marker", PinnedMarker.PIN),
+    ALBUM_COVER_SHAPE("album_cover_shape", AlbumCoverShape.SQUARE),
+    ALBUM_COVER_CORNERS("album_cover_corners", AlbumCoverCorners.EXTRA_LARGE),
     ;
 
     val options: List<Enum<*>> get() = default.javaClass.enumConstants!!.toList()
@@ -229,6 +242,11 @@ data class AppPreferences(
     val memoryPhotoTime: MemoryPhotoTime get() = choice(AppChoice.MEMORY_PHOTO_TIME) as MemoryPhotoTime
     val startPage: StartPage get() = choice(AppChoice.START_PAGE) as StartPage
     val pinnedMarker: PinnedMarker get() = choice(AppChoice.PINNED_MARKER) as PinnedMarker
+    val albumCovers: AlbumCovers
+        get() = AlbumCovers(
+            choice(AppChoice.ALBUM_COVER_SHAPE) as AlbumCoverShape,
+            choice(AppChoice.ALBUM_COVER_CORNERS) as AlbumCoverCorners,
+        )
 
     fun timelineGridColumns(profile: TimelineGridProfile): TimelineGridColumnChoice = when (profile) {
         TimelineGridProfile.COMPACT -> compactTimelineGridColumns
@@ -335,6 +353,11 @@ interface PreferenceStore {
     suspend fun updateDoubleTapZoom(steps: Boolean, zoom: DoubleTapZoom): Either<PreferenceUpdateFailure, Unit> =
         updateToggle(AppToggle.DOUBLE_TAP_STEPS, steps).let {
             if (it is Either.Left) it else updateChoice(AppChoice.DOUBLE_TAP_ZOOM, zoom)
+        }
+
+    suspend fun updateAlbumCovers(covers: AlbumCovers): Either<PreferenceUpdateFailure, Unit> =
+        updateChoice(AppChoice.ALBUM_COVER_SHAPE, covers.shape).let {
+            if (it is Either.Left) it else updateChoice(AppChoice.ALBUM_COVER_CORNERS, covers.corners)
         }
 
     suspend fun recordHideTipShown(): Either<PreferenceUpdateFailure, Unit>

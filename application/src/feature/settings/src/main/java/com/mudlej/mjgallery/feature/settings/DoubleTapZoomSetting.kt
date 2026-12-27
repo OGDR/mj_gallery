@@ -132,7 +132,7 @@ private fun DoubleTapZoomDialog(
             TextButton(onClick = { onClose(steps, zoom) }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.settings_done)) }
         },
         dismissButton = {
-            TextButton(onClick = { steps = true; zoom = DoubleTapZoom.X2 }, enabled = enabled && (!steps || zoom != DoubleTapZoom.X2),
+            TextButton(onClick = { steps = false; zoom = DoubleTapZoom.FILL }, enabled = enabled && (steps || zoom != DoubleTapZoom.FILL),
                 shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(R.string.settings_double_tap_reset))
             }

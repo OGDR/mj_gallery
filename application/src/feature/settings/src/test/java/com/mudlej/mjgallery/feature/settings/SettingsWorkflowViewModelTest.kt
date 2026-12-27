@@ -16,12 +16,15 @@ import com.mudlej.mjgallery.diagnostics.DiagnosticSummary
 import com.mudlej.mjgallery.domain.diagnostics.DiagnosticId
 import com.mudlej.mjgallery.domain.navigation.RootDestination
 import com.mudlej.mjgallery.domain.navigation.SecondaryRouteDescriptor
+import com.mudlej.mjgallery.preferences.AlbumCoverCorners
+import com.mudlej.mjgallery.preferences.AlbumCoverShape
+import com.mudlej.mjgallery.preferences.AlbumCovers
+import com.mudlej.mjgallery.preferences.AppChoice
 import com.mudlej.mjgallery.preferences.AppLocale
 import com.mudlej.mjgallery.preferences.AppLocaleAdapter
 import com.mudlej.mjgallery.preferences.AppPalette
 import com.mudlej.mjgallery.preferences.AppPreferences
 import com.mudlej.mjgallery.preferences.AppToggle
-import com.mudlej.mjgallery.preferences.AppChoice
 import com.mudlej.mjgallery.preferences.AppTheme
 import com.mudlej.mjgallery.preferences.CollectionLayout
 import com.mudlej.mjgallery.preferences.DoubleTapZoom
@@ -163,6 +166,19 @@ class SettingsWorkflowViewModelTest {
         runCurrent()
 
         assertEquals(listOf("toggle:DOUBLE_TAP_STEPS:true", "choice:DOUBLE_TAP_ZOOM:X2"), store.calls)
+        assertFalse(model.state.value.updating)
+    }
+
+    @Test
+    fun `the album covers dialog saves its shape and corners together`() = runTest(main.dispatcher.scheduler) {
+        val store = FakePreferenceStore()
+        val model = SettingsPageViewModel(store, FakeLocaleAdapter())
+        runCurrent()
+
+        model.setAlbumCovers(AlbumCovers(AlbumCoverShape.TALL, AlbumCoverCorners.SMALL))
+        runCurrent()
+
+        assertEquals(listOf("choice:ALBUM_COVER_SHAPE:TALL", "choice:ALBUM_COVER_CORNERS:SMALL"), store.calls)
         assertFalse(model.state.value.updating)
     }
 

@@ -1,6 +1,8 @@
 package com.mudlej.mjgallery.feature.browse
 
 import kotlin.math.roundToInt
+import com.mudlej.mjgallery.preferences.AlbumCoverShape
+import com.mudlej.mjgallery.preferences.AppChoice
 import com.mudlej.mjgallery.preferences.AppPreferences
 import com.mudlej.mjgallery.preferences.CollectionLayout
 import com.mudlej.mjgallery.preferences.MediaGridDensity
@@ -36,13 +38,13 @@ class CollectionGridProfileTest {
     @Test
     fun `startup album cover edge matches the grid columns padding and layout`() {
         val phone = AppPreferences()
-        assertEquals(coverEdge(resolveTimelineTileEdgePx(1_080, 2, 42, 32)), albumsCoverEdgePx(1_080, 2.625f, phone))
-        assertEquals(coverEdge(resolveTimelineTileEdgePx(1_080, 3, 42, 32)),
+        assertEquals(resolveTimelineTileEdgePx(1_080, 2, 42, 32), albumsCoverEdgePx(1_080, 2.625f, phone))
+        assertEquals(resolveTimelineTileEdgePx(1_080, 3, 42, 32),
             albumsCoverEdgePx(1_080, 2.625f, AppPreferences(albumsGridDensity = MediaGridDensity.THREE)))
         assertEquals(168, albumsCoverEdgePx(1_080, 2.625f, AppPreferences(albumsLayout = CollectionLayout.LIST)))
         assertEquals(168, folderCoverEdgePx(2.625f))
-        assertEquals(coverEdge(resolveTimelineTileEdgePx(2_400, 5, 32, 24)), albumsCoverEdgePx(2_400, 2f, phone))
-        assertEquals(coverEdge(resolveTimelineTileEdgePx(2_400, 7, 32, 24)),
+        assertEquals(resolveTimelineTileEdgePx(2_400, 5, 32, 24), albumsCoverEdgePx(2_400, 2f, phone))
+        assertEquals(resolveTimelineTileEdgePx(2_400, 7, 32, 24),
             albumsCoverEdgePx(2_400, 2f, AppPreferences(expandedAlbumsGridDensity = MediaGridDensity.SEVEN)))
     }
 
@@ -86,7 +88,7 @@ class CollectionGridProfileTest {
         val preferences = AppPreferences(albumsGridDensity = MediaGridDensity.TEN,
             expandedAlbumsGridDensity = MediaGridDensity.TEN)
         for ((width, columns) in listOf(320 to 5, 360 to 5, 411 to 6, 600 to 9, 620 to 10)) {
-            assertEquals(coverEdge(resolveTimelineTileEdgePx(width, columns, ALBUM_GRID_SIDE_PADDING_DP, ALBUM_GRID_GAP_DP)),
+            assertEquals(resolveTimelineTileEdgePx(width, columns, ALBUM_GRID_SIDE_PADDING_DP, ALBUM_GRID_GAP_DP),
                 albumsCoverEdgePx(width, 1f, preferences), "width=$width")
         }
     }
@@ -108,5 +110,16 @@ class CollectionGridProfileTest {
         }
     }
 
-    private fun coverEdge(tileWidth: Int) = (tileWidth / ALBUM_COVER_ASPECT_RATIO).roundToInt()
+    @Test
+    fun `cover edge is the longer side of the chosen shape`() {
+        val width = resolveTimelineTileEdgePx(1_080, 2, 42, 32)
+        fun edge(shape: AlbumCoverShape) = albumsCoverEdgePx(1_080, 2.625f,
+            AppPreferences(choices = mapOf(AppChoice.ALBUM_COVER_SHAPE to shape.name)))
+        assertEquals(width, edge(AlbumCoverShape.SQUARE))
+        assertEquals((width / AlbumCoverShape.TALL.ratio).roundToInt(), edge(AlbumCoverShape.TALL))
+        assertEquals(width, edge(AlbumCoverShape.WIDE))
+        for (shape in AlbumCoverShape.entries) {
+            assertEquals(width.toFloat(), albumTileWidthPx(edge(shape), shape), 1f)
+        }
+    }
 }

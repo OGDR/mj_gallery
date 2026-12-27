@@ -1,7 +1,9 @@
 package com.mudlej.mjgallery.design
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 object MjSpacing {
@@ -39,6 +41,9 @@ object MjCorners {
     val tile = 4.dp
     val thumbnail = 16.dp
     val cover = 28.dp
+
+    fun cover(shorterSide: Dp, roundness: Float): RoundedCornerShape =
+        RoundedCornerShape(minOf(cover, shorterSide * 0.2f) * roundness)
 }
 
 object MjMediaOverlay {

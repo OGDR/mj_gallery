@@ -43,6 +43,9 @@ import com.mudlej.mjgallery.design.MjLoadingState
 import com.mudlej.mjgallery.design.MjSpacing
 import com.mudlej.mjgallery.design.mjGroupPosition
 import com.mudlej.mjgallery.domain.navigation.SettingTarget
+import com.mudlej.mjgallery.preferences.AlbumCoverCorners
+import com.mudlej.mjgallery.preferences.AlbumCoverShape
+import com.mudlej.mjgallery.preferences.AlbumCovers
 import com.mudlej.mjgallery.preferences.AppChoice
 import com.mudlej.mjgallery.preferences.AppLocale
 import com.mudlej.mjgallery.preferences.AppPalette
@@ -334,6 +337,17 @@ private fun SettingItem(
             position = position,
             modifier = targetModifier,
         )
+        SettingTarget.ALBUM_COVERS -> AlbumCoversSection(
+            title = stringResource(item.titleResource),
+            covers = AlbumCovers(
+                (state.choices[AppChoice.ALBUM_COVER_SHAPE] ?: AppChoice.ALBUM_COVER_SHAPE.default) as AlbumCoverShape,
+                (state.choices[AppChoice.ALBUM_COVER_CORNERS] ?: AppChoice.ALBUM_COVER_CORNERS.default) as AlbumCoverCorners,
+            ),
+            enabled = enabled,
+            onChange = callbacks.onSetAlbumCovers,
+            position = position,
+            modifier = targetModifier,
+        )
         SettingTarget.DOUBLE_TAP_ZOOM -> DoubleTapZoomSection(
             title = stringResource(item.titleResource),
             steps = state.toggles[AppToggle.DOUBLE_TAP_STEPS] ?: AppToggle.DOUBLE_TAP_STEPS.default,
@@ -366,7 +380,7 @@ private fun SettingItem(
                 state.expandedFolderMediaGridDensity.columns),
             enabled, callbacks.onSetGrid, position, targetModifier,
         )
-        SettingTarget.EXPANDED_GRID, SettingTarget.ALBUMS_LAYOUT -> Unit
+        SettingTarget.EXPANDED_GRID, SettingTarget.ALBUMS_LAYOUT, SettingTarget.ALBUM_COVER_CORNERS -> Unit
     }
 }
 

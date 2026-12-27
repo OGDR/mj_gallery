@@ -91,7 +91,10 @@ fun AlbumsRoute(
     val writeFailed = stringResource(R.string.browse_preference_update_failed)
     var hideRequest by rememberAlbumChangeRequest()
     PinWriteFeedback(albumPins.writeFailed, snackbar)
-    CompositionLocalProvider(LocalPinnedMarker provides preferences.pinnedMarker) {
+    CompositionLocalProvider(
+        LocalPinnedMarker provides preferences.pinnedMarker,
+        LocalAlbumCovers provides preferences.albumCovers,
+    ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val profile = resolveTimelineGridProfile(maxWidth.value)
             AlbumsScreen(

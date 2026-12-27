@@ -52,6 +52,8 @@ enum class SettingTarget(val page: SettingsPage) {
     VIEWER_SYSTEM_BARS(SettingsPage.VIEWER),
     MEMORY_PHOTO_TIME(SettingsPage.VIEWER),
     MEMORY_VIDEOS_MUTED(SettingsPage.VIEWER),
+    ALBUM_COVERS(SettingsPage.BROWSING),
+    ALBUM_COVER_CORNERS(SettingsPage.BROWSING),
 }
 
 @Serializable

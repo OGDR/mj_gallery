@@ -128,9 +128,9 @@ class ViewerPlaybackSettingsTest {
         assertEquals(listOf("autoplay=false", "zoom=3.0", "select"), animated.calls.take(3))
     }
 
-    @Test fun `animations autoplay and zoom by two unless told otherwise`() {
+    @Test fun `animations autoplay and fill the screen unless told otherwise`() {
         session.select(item(MediaKind.IMAGE, "image/gif", 3))
-        assertEquals(listOf("autoplay=true", "zoom=2.0", "select"), animated.calls.take(3))
+        assertEquals(listOf("autoplay=true", "zoom=0.0", "select"), animated.calls.take(3))
     }
 
     @Test fun `settings arriving later configure the open video without reopening it`() {
@@ -160,11 +160,11 @@ class ViewerPlaybackSettingsTest {
         var current = ViewerSettings()
         val session = ViewerPlaybackSession({ PlayingVideo() }, { animated }, { ready }) { current }
         session.select(item(MediaKind.IMAGE, "image/gif", 3))
-        assertEquals(listOf("autoplay=true", "zoom=2.0", "select"), animated.calls)
+        assertEquals(listOf("autoplay=true", "zoom=0.0", "select"), animated.calls)
         ready = true
         current = ViewerSettings(animatedAutoplay = false, doubleTapZoom = 3f)
         session.settingsChanged()
-        assertEquals(listOf("autoplay=true", "zoom=2.0", "select", "autoplay=false", "zoom=3.0"), animated.calls)
+        assertEquals(listOf("autoplay=true", "zoom=0.0", "select", "autoplay=false", "zoom=3.0"), animated.calls)
     }
 
     private fun item(kind: MediaKind, mime: String, id: Long) = MediaTile(
