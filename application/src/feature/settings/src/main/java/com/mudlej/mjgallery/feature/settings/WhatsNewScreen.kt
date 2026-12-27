@@ -23,7 +23,10 @@ import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.PhotoAlbum
+import androidx.compose.material.icons.rounded.Pinch
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.RoundedCorner
 import androidx.compose.material.icons.rounded.SwipeDown
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.ZoomIn
@@ -78,6 +81,9 @@ private val CurrentChanges = listOf(
     WhatsNewChange(Icons.Rounded.SwipeDown, R.string.settings_whats_new_swipe_title, R.string.settings_whats_new_swipe_body),
     WhatsNewChange(Icons.Rounded.Wallpaper, R.string.settings_whats_new_wallpaper_title, R.string.settings_whats_new_wallpaper_body),
     WhatsNewChange(Icons.Rounded.ZoomIn, R.string.settings_whats_new_zoom_title, R.string.settings_whats_new_zoom_body),
+    WhatsNewChange(Icons.Rounded.RoundedCorner, R.string.settings_whats_new_covers_title, R.string.settings_whats_new_covers_body),
+    WhatsNewChange(Icons.Rounded.PhotoAlbum, R.string.settings_whats_new_open_album_title, R.string.settings_whats_new_open_album_body),
+    WhatsNewChange(Icons.Rounded.Pinch, R.string.settings_whats_new_story_zoom_title, R.string.settings_whats_new_story_zoom_body),
     WhatsNewChange(Icons.Rounded.GridView, R.string.settings_whats_new_grids_title, R.string.settings_whats_new_grids_body),
     WhatsNewChange(Icons.Rounded.MoreVert, R.string.settings_whats_new_menus_title, R.string.settings_whats_new_menus_body),
     WhatsNewChange(Icons.Rounded.Build, R.string.settings_whats_new_fixes_title, R.string.settings_whats_new_fixes_body),

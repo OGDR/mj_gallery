@@ -268,7 +268,7 @@ class ViewerInstalledTest {
                 assertTrue(device.wait(Until.hasObject(By.res("media-viewer")), 5000))
                 assertEquals(1, resolver.delete(uris[exit], null, null))
                 uris.removeAt(exit)
-                assertTrue(device.wait(Until.hasObject(By.textContains("تعذر تحميل")), 5000))
+                assertTrue(device.wait(Until.hasObject(By.textContains("لم يعد هذا العنصر متاحًا")), 5000))
                 device.pressBack()
                 assertTrue("Deleting the exited item must not leave the browser draw gate blocked",
                     device.wait(Until.gone(By.res("media-viewer")), 3000))
