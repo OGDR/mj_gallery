@@ -52,11 +52,21 @@ class OpenIntentActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 34) window.colorMode = ActivityInfo.COLOR_MODE_HDR
         if (closedForShareLock(shareLock)) return
-        val uri = intent.data ?: return finish()
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         val secure = intent.action == MediaStore.ACTION_REVIEW_SECURE
+        val uri = intent.data ?: return openWithoutItem(secure)
         if (secure) setShowWhenLocked(true)
         open(uri, secure, savedInstanceState?.getBoolean(SHOWING) == true)
+    }
+
+    private fun openWithoutItem(secure: Boolean) {
+        if (secure) return finish()
+        lifecycleScope.launch {
+            val newest = if (intent.action == Intent.ACTION_VIEW) null else sources.newest()
+            if (newest != null) return@launch open(newest, secure = false, restored = false)
+            startGallery()
+            finish()
+        }
     }
 
     private fun open(uri: Uri, secure: Boolean, restored: Boolean) {

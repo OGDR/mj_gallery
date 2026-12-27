@@ -109,8 +109,8 @@ class ExportedActivitiesTest {
                 filters = listOf(
                     ExportedFilter(
                         actions = listOf("android.intent.action.VIEW"),
-                        categories = listOf("android.intent.category.DEFAULT"),
-                        schemes = listOf("content", "file"),
+                        categories = listOf("android.intent.category.DEFAULT", "android.intent.category.BROWSABLE"),
+                        schemes = emptyList(),
                         mimeTypes = listOf("image/*", "video/*"),
                     ),
                     ExportedFilter(
@@ -120,7 +120,7 @@ class ExportedActivitiesTest {
                             "com.android.camera.action.REVIEW",
                         ),
                         categories = listOf("android.intent.category.DEFAULT"),
-                        schemes = listOf("content"),
+                        schemes = emptyList(),
                         mimeTypes = listOf("image/*", "video/*"),
                     ),
                 ),

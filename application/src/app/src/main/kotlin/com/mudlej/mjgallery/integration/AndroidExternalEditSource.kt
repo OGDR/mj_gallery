@@ -27,6 +27,7 @@ import com.mudlej.mjgallery.media.edit.ImportRefusal
 import com.mudlej.mjgallery.media.edit.VideoEditEngine
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -38,7 +39,7 @@ class ExternalEditSources @Inject constructor(
     private val mounts: MountedVolumeGateway,
     private val eligibility: EditorEligibility,
     private val videos: VideoEditEngine,
-    private val hidden: HiddenMedia,
+    internal val hidden: HiddenMedia,
     private val locks: ShareLockStore,
     val inbox: EditInbox,
 ) {
@@ -56,6 +57,37 @@ class ExternalEditSources @Inject constructor(
         val hiddenNow = hidden.isHidden(tile.key, relative?.let { AlbumId(tile.key.volumeName, it) })
         val lock = if (secure) locks.current() else null
         return libraryViewTarget(tile, relative, hiddenNow, lock, secure)
+    }
+
+    suspend fun newest(): Uri? = newestIn(CAMERA_FOLDER) ?: newestIn(null)
+
+    private suspend fun newestIn(folder: String?): Uri? = withContext(Dispatchers.IO) {
+        try {
+            context.contentResolver.query(
+                MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL),
+                arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.VOLUME_NAME,
+                    MediaStore.Files.FileColumns.MEDIA_TYPE, MediaStore.MediaColumns.RELATIVE_PATH),
+                "${MediaStore.Files.FileColumns.MEDIA_TYPE} IN " +
+                    "(${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE}, ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO})" +
+                    if (folder == null) "" else " AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?",
+                folder?.let { arrayOf(it) },
+                "${MediaStore.MediaColumns.DATE_ADDED} DESC, ${MediaStore.MediaColumns._ID} DESC",
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(0)
+                    val volume = cursor.getString(1) ?: continue
+                    val video = cursor.getInt(2) == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
+                    val key = MediaKey.create(volume, if (video) MediaKind.VIDEO else MediaKind.IMAGE, id).getOrNull() ?: continue
+                    val isHidden = hidden.isHidden(key, cursor.getString(3)?.let { AlbumId(volume, it) }).getOrNull() ?: return@use null
+                    if (isHidden) continue
+                    return@use if (video) MediaStore.Video.Media.getContentUri(volume, id) else MediaStore.Images.Media.getContentUri(volume, id)
+                }
+                null
+            }
+        } catch (error: RuntimeException) {
+            if (error is CancellationException) throw error
+            null
+        }
     }
 
     suspend fun import(uri: Uri, slot: String, progress: ImportProgress): ExternalEditOutcome =
@@ -144,6 +176,8 @@ class ExternalEditSources @Inject constructor(
         }
     }
 }
+
+private const val CAMERA_FOLDER = "DCIM/Camera/"
 
 private fun Uri.editUri() = EditUri(scheme, authority, pathSegments.orEmpty())
 
