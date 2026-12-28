@@ -1,5 +1,6 @@
 package com.mudlej.mjgallery.integration
 
+import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
@@ -27,6 +28,7 @@ import com.mudlej.mjgallery.media.edit.ImportRefusal
 import com.mudlej.mjgallery.media.edit.VideoEditEngine
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -38,13 +40,14 @@ class ExternalEditSources @Inject constructor(
     private val mounts: MountedVolumeGateway,
     private val eligibility: EditorEligibility,
     private val videos: VideoEditEngine,
-    private val hidden: HiddenMedia,
+    internal val hidden: HiddenMedia,
     private val locks: ShareLockStore,
     val inbox: EditInbox,
 ) {
     suspend fun resolve(uri: Uri?): ExternalEditOutcome = resolver(uri).resolve(uri?.editUri())
 
-    suspend fun view(uri: Uri?, secure: Boolean = false): ViewTarget {
+    suspend fun view(uri: Uri?, secure: Boolean = false, picked: Boolean = false): ViewTarget {
+        if (picked && (uri == null || pickedHidden(uri))) return ViewTarget.Refused
         val outcome = ExternalEditResolver(ownEditAuthorities(context.packageName), Source(uri), { true }, { null })
             .resolve(uri?.editUri())
         val tile = ((outcome as? ExternalEditOutcome.Open)?.item as? EditSubject.Library)?.tile
@@ -55,7 +58,55 @@ class ExternalEditSources @Inject constructor(
         val relative = (media.queryExact(tile.key) as? Either.Right)?.value?.relativePath
         val hiddenNow = hidden.isHidden(tile.key, relative?.let { AlbumId(tile.key.volumeName, it) })
         val lock = if (secure) locks.current() else null
-        return libraryViewTarget(tile, relative, hiddenNow, lock, secure)
+        return libraryViewTarget(tile, relative, hiddenNow, lock, secure, picked)
+    }
+
+    suspend fun newest(): Uri? = withContext(Dispatchers.IO) {
+        try {
+            newestIn(CAMERA_FOLDER) ?: newestIn(null)
+        } catch (error: RuntimeException) {
+            if (error is CancellationException) throw error
+            null
+        }
+    }
+
+    private suspend fun pickedHidden(uri: Uri): Boolean = withContext(Dispatchers.IO) {
+        try {
+            context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.VOLUME_NAME, MediaStore.MediaColumns.RELATIVE_PATH,
+                MediaStore.MediaColumns.DATE_ADDED), null, null, null).let(::checkNotNull).use { cursor ->
+                check(cursor.moveToFirst())
+                val volume = cursor.getString(0)
+                val kind = if ("video" in uri.pathSegments) MediaKind.VIDEO else MediaKind.IMAGE
+                val key = checkNotNull(MediaKey.create(volume, kind, ContentUris.parseId(uri)).getOrNull())
+                val album = cursor.getString(1)?.let { AlbumId(volume, it) }
+                checkNotNull(hidden.isMarkedHidden(key, cursor.getLong(2), album).getOrNull())
+            }
+        } catch (error: RuntimeException) {
+            if (error is CancellationException) throw error
+            true
+        }
+    }
+
+    private suspend fun newestIn(folder: String?): Uri? = context.contentResolver.query(
+        MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL),
+        arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.VOLUME_NAME, MediaStore.Files.FileColumns.MEDIA_TYPE,
+            MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.DATE_ADDED),
+        "${MediaStore.Files.FileColumns.MEDIA_TYPE} IN " +
+            "(${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE}, ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO})" +
+            if (folder == null) "" else " AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?",
+        folder?.let { arrayOf(it) },
+        "${MediaStore.MediaColumns.DATE_ADDED} DESC, ${MediaStore.MediaColumns._ID} DESC",
+    ).let(::checkNotNull).use { cursor ->
+        while (cursor.moveToNext()) {
+            val id = cursor.getLong(0)
+            val volume = cursor.getString(1) ?: continue
+            val video = cursor.getInt(2) == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
+            val key = MediaKey.create(volume, if (video) MediaKind.VIDEO else MediaKind.IMAGE, id).getOrNull() ?: continue
+            val album = cursor.getString(3)?.let { AlbumId(volume, it) }
+            if (checkNotNull(hidden.isMarkedHidden(key, cursor.getLong(4), album).getOrNull())) continue
+            return@use if (video) MediaStore.Video.Media.getContentUri(volume, id) else MediaStore.Images.Media.getContentUri(volume, id)
+        }
+        null
     }
 
     suspend fun import(uri: Uri, slot: String, progress: ImportProgress): ExternalEditOutcome =
@@ -145,6 +196,8 @@ class ExternalEditSources @Inject constructor(
     }
 }
 
+private const val CAMERA_FOLDER = "DCIM/Camera/"
+
 private fun Uri.editUri() = EditUri(scheme, authority, pathSegments.orEmpty())
 
 sealed interface ViewTarget {
@@ -159,10 +212,11 @@ internal fun libraryViewTarget(
     hidden: Either<TimelineReaderFailure, Boolean>,
     lock: ShareLock?,
     secure: Boolean,
+    picked: Boolean = false,
 ): ViewTarget {
     val album = relativePath?.let { AlbumId(tile.key.volumeName, it) }
     val isHidden = hidden.fold({ true }, { it })
-    if (isHidden) return if (secure) ViewTarget.Refused else ViewTarget.Outside
+    if (isHidden) return if (secure || picked) ViewTarget.Refused else ViewTarget.Outside
     if (!secure) return ViewTarget.Library(tile, album)
     val locked = when (lock) {
         is ShareLock.Items -> tile.key in lock.keys

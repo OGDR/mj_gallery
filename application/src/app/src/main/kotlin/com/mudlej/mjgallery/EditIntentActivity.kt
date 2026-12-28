@@ -103,12 +103,7 @@ class EditIntentActivity : AppCompatActivity() {
     }
 
     private fun openApp() {
-        packageManager.getLaunchIntentForPackage(packageName)?.let {
-            try {
-                startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (_: ActivityNotFoundException) {
-            }
-        }
+        startGallery()
         cancel()
     }
 
@@ -116,6 +111,15 @@ class EditIntentActivity : AppCompatActivity() {
         entry.cancelCopy()
         setResult(Activity.RESULT_CANCELED)
         finish()
+    }
+}
+
+internal fun Activity.startGallery() {
+    packageManager.getLaunchIntentForPackage(packageName)?.let {
+        try {
+            startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: ActivityNotFoundException) {
+        }
     }
 }
 

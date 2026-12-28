@@ -60,6 +60,7 @@ class ShareLockInstalledTest {
             Intent(context, MemoryStoryActivity::class.java),
             Intent(Intent.ACTION_VIEW).setClass(context, OpenIntentActivity::class.java)
                 .setDataAndType(android.net.Uri.parse("content://media/external/images/media/1"), "image/jpeg"),
+            Intent(android.provider.MediaStore.ACTION_REVIEW).setClass(context, OpenIntentActivity::class.java).setType("image/jpeg"),
             Intent(Intent.ACTION_EDIT).setClass(context, EditIntentActivity::class.java)
                 .setDataAndType(android.net.Uri.parse("content://media/external/images/media/1"), "image/jpeg"),
         )
