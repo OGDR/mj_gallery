@@ -35,6 +35,7 @@ import com.mudlej.mjgallery.media.PreviewPerformanceCounters
 import com.mudlej.mjgallery.media.PreviewPrefetchLifecycle
 import com.mudlej.mjgallery.preferences.AppLocaleAdapter
 import com.mudlej.mjgallery.preferences.AppChoice
+import com.mudlej.mjgallery.preferences.LauncherIconColor
 import com.mudlej.mjgallery.feature.settings.applyLauncherIcon
 import com.mudlej.mjgallery.preferences.LastViewedMediaStore
 import com.mudlej.mjgallery.preferences.LocaleStartupResult
@@ -128,6 +129,12 @@ class MainActivity : AppCompatActivity() {
             }
             LaunchedEffect(preferences.choice(AppChoice.LAUNCHER_ICON)) {
                 applyLauncherIcon(this@MainActivity, preferences.choice(AppChoice.LAUNCHER_ICON) as com.mudlej.mjgallery.preferences.LauncherIconColor)
+            }
+            LaunchedEffect(preferences.choice(AppChoice.LAUNCHER_ICON)) {
+                applyLauncherIcon(
+                    context = this@MainActivity,
+                    selected = preferences.choice(AppChoice.LAUNCHER_ICON) as LauncherIconColor,
+                )
             }
             val foldingFeature = rememberFoldingFeature(this)
             MjGalleryTheme(themeMode = preferences.theme.toMjThemeMode(), palette = preferences.palette.toMjPalette()) {
