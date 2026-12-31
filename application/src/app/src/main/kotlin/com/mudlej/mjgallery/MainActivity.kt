@@ -128,9 +128,6 @@ class MainActivity : AppCompatActivity() {
                 (loaded as? PreferenceLoadState.Ready)?.let { preferences = it.preferences }
             }
             LaunchedEffect(preferences.choice(AppChoice.LAUNCHER_ICON)) {
-                applyLauncherIcon(this@MainActivity, preferences.choice(AppChoice.LAUNCHER_ICON) as com.mudlej.mjgallery.preferences.LauncherIconColor)
-            }
-            LaunchedEffect(preferences.choice(AppChoice.LAUNCHER_ICON)) {
                 applyLauncherIcon(
                     context = this@MainActivity,
                     selected = preferences.choice(AppChoice.LAUNCHER_ICON) as LauncherIconColor,
