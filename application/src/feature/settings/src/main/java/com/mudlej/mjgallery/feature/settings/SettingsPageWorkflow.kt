@@ -18,6 +18,7 @@ import com.mudlej.mjgallery.domain.navigation.SettingTarget
 import com.mudlej.mjgallery.domain.navigation.SettingsPage
 import com.mudlej.mjgallery.preferences.AlbumCovers
 import com.mudlej.mjgallery.preferences.AppChoice
+import com.mudlej.mjgallery.preferences.LauncherIconColor
 import com.mudlej.mjgallery.preferences.AppLocale
 import com.mudlej.mjgallery.preferences.AppLocaleAdapter
 import com.mudlej.mjgallery.preferences.AppPalette

@@ -27,6 +27,7 @@ enum class SettingTarget(val page: SettingsPage) {
     APP_LANGUAGE(SettingsPage.GENERAL),
     THEME(SettingsPage.APPEARANCE),
     COLOR_PALETTE(SettingsPage.APPEARANCE),
+    LAUNCHER_ICON(SettingsPage.APPEARANCE),
     NAVIGATION_ANIMATIONS(SettingsPage.APPEARANCE),
     CONFIRM_TRASH(SettingsPage.GENERAL),
     COMPACT_GRID(SettingsPage.BROWSING),

@@ -70,6 +70,12 @@ internal object SettingsCatalog {
             keywordsResource = R.string.settings_keywords_palette,
         ),
         SettingCatalogItem(
+            target = SettingTarget.LAUNCHER_ICON,
+            titleResource = R.string.settings_launcher_icon,
+            summaryResource = R.string.settings_launcher_icon_summary,
+            keywordsResource = R.string.settings_keywords_launcher_icon,
+        ),
+        SettingCatalogItem(
             target = SettingTarget.NAVIGATION_ANIMATIONS,
             titleResource = R.string.settings_navigation_animations,
             summaryResource = R.string.settings_navigation_animations_summary,
@@ -214,6 +220,7 @@ internal object SettingsCatalog {
         SettingsPage.APPEARANCE to listOf(
             SettingTarget.THEME,
             SettingTarget.COLOR_PALETTE,
+            SettingTarget.LAUNCHER_ICON,
             SettingTarget.NAVIGATION_ANIMATIONS,
         ),
         SettingsPage.BROWSING to listOf(

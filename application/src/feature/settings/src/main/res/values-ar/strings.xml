@@ -10,6 +10,14 @@
     <string name="settings_light">فاتح</string>
     <string name="settings_dark">داكن</string>
     <string name="settings_palette">لوحة الألوان</string>
+    <string name="settings_launcher_icon">لون أيقونة التطبيق</string>
+    <string name="settings_launcher_icon_summary">اختر لون أيقونة التطبيق على الشاشة الرئيسية.</string>
+    <string name="settings_keywords_launcher_icon">أيقونة التطبيق لون الشاشة الرئيسية</string>
+    <string name="settings_icon_original">الأخضر الأصلي</string>
+    <string name="settings_icon_ogdr_blue">أزرق OGDR</string>
+    <string name="settings_icon_amber">كهرماني</string>
+    <string name="settings_icon_bronze">برونزي</string>
+    <string name="settings_icon_purple">بنفسجي</string>
     <string name="settings_dynamic">ديناميكية</string>
     <string name="settings_palette_violet">بنفسجي</string>
     <string name="settings_palette_indigo">نيلي</string>
