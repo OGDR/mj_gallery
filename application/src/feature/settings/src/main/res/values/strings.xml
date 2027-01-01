@@ -10,6 +10,14 @@
     <string name="settings_light">Light</string>
     <string name="settings_dark">Dark</string>
     <string name="settings_palette">Color palette</string>
+    <string name="settings_launcher_icon">App icon color</string>
+    <string name="settings_launcher_icon_summary">Choose the color of the icon shown on your home screen.</string>
+    <string name="settings_keywords_launcher_icon">launcher icon app icon color home screen customize</string>
+    <string name="settings_icon_original">Original green</string>
+    <string name="settings_icon_ogdr_blue">OGDR blue</string>
+    <string name="settings_icon_amber">Amber</string>
+    <string name="settings_icon_bronze">Bronze</string>
+    <string name="settings_icon_purple">Purple</string>
     <string name="settings_dynamic">Dynamic</string>
     <string name="settings_palette_violet">Violet</string>
     <string name="settings_palette_indigo">Indigo</string>

@@ -315,6 +315,7 @@ private fun SettingItem(
         SettingTarget.VIDEO_RESUME,
         SettingTarget.SEEK_STEP,
         SettingTarget.MEMORY_PHOTO_TIME,
+        SettingTarget.LAUNCHER_ICON,
         -> {
             val choice = requireNotNull(item.target.choice)
             DialogChoiceSection(

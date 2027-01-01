@@ -131,13 +131,67 @@ class ExportedActivitiesTest {
                 filters = listOf(
                     ExportedFilter(
                         actions = listOf("android.intent.action.MAIN"),
+                        categories = listOf("android.intent.category.DEFAULT", "android.intent.category.APP_GALLERY"),
+                        schemes = emptyList(),
+                        mimeTypes = emptyList(),
+                    ),
+                ),
+            ),
+            ExportedActivity(
+                name = "com.mudlej.mjgallery.LauncherIconOriginal",
+                target = "com.mudlej.mjgallery.MainActivity",
+                filters = listOf(
+                    ExportedFilter(
+                        actions = listOf("android.intent.action.MAIN"),
                         categories = listOf("android.intent.category.LAUNCHER"),
                         schemes = emptyList(),
                         mimeTypes = emptyList(),
                     ),
+                ),
+            ),
+            ExportedActivity(
+                name = "com.mudlej.mjgallery.LauncherIconBlue",
+                target = "com.mudlej.mjgallery.MainActivity",
+                filters = listOf(
                     ExportedFilter(
                         actions = listOf("android.intent.action.MAIN"),
-                        categories = listOf("android.intent.category.DEFAULT", "android.intent.category.APP_GALLERY"),
+                        categories = listOf("android.intent.category.LAUNCHER"),
+                        schemes = emptyList(),
+                        mimeTypes = emptyList(),
+                    ),
+                ),
+            ),
+            ExportedActivity(
+                name = "com.mudlej.mjgallery.LauncherIconAmber",
+                target = "com.mudlej.mjgallery.MainActivity",
+                filters = listOf(
+                    ExportedFilter(
+                        actions = listOf("android.intent.action.MAIN"),
+                        categories = listOf("android.intent.category.LAUNCHER"),
+                        schemes = emptyList(),
+                        mimeTypes = emptyList(),
+                    ),
+                ),
+            ),
+            ExportedActivity(
+                name = "com.mudlej.mjgallery.LauncherIconBronze",
+                target = "com.mudlej.mjgallery.MainActivity",
+                filters = listOf(
+                    ExportedFilter(
+                        actions = listOf("android.intent.action.MAIN"),
+                        categories = listOf("android.intent.category.LAUNCHER"),
+                        schemes = emptyList(),
+                        mimeTypes = emptyList(),
+                    ),
+                ),
+            ),
+            ExportedActivity(
+                name = "com.mudlej.mjgallery.LauncherIconPurple",
+                target = "com.mudlej.mjgallery.MainActivity",
+                filters = listOf(
+                    ExportedFilter(
+                        actions = listOf("android.intent.action.MAIN"),
+                        categories = listOf("android.intent.category.LAUNCHER"),
                         schemes = emptyList(),
                         mimeTypes = emptyList(),
                     ),

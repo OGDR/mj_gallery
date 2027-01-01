@@ -10,6 +10,7 @@ import com.mudlej.mjgallery.preferences.AppChoice
 import com.mudlej.mjgallery.preferences.AppToggle
 import com.mudlej.mjgallery.preferences.DoubleTapZoom
 import com.mudlej.mjgallery.preferences.MemoryPhotoTime
+import com.mudlej.mjgallery.preferences.LauncherIconColor
 import com.mudlej.mjgallery.preferences.PinnedMarker
 import com.mudlej.mjgallery.preferences.SeekStep
 import com.mudlej.mjgallery.preferences.StartPage
@@ -41,6 +42,7 @@ internal val SettingTarget.choice: AppChoice?
         SettingTarget.PINNED_MARKER -> AppChoice.PINNED_MARKER
         SettingTarget.ALBUM_COVERS -> AppChoice.ALBUM_COVER_SHAPE
         SettingTarget.ALBUM_COVER_CORNERS -> AppChoice.ALBUM_COVER_CORNERS
+        SettingTarget.LAUNCHER_ICON -> AppChoice.LAUNCHER_ICON
         else -> null
     }
 
@@ -77,6 +79,11 @@ internal fun choiceLabel(value: Enum<*>): Int = when (value) {
     AlbumCoverCorners.MEDIUM -> R.string.settings_album_covers_corners_medium
     AlbumCoverCorners.LARGE -> R.string.settings_album_covers_corners_large
     AlbumCoverCorners.EXTRA_LARGE -> R.string.settings_album_covers_corners_extra_large
+    LauncherIconColor.ORIGINAL -> R.string.settings_icon_original
+    LauncherIconColor.OGDR_BLUE -> R.string.settings_icon_ogdr_blue
+    LauncherIconColor.AMBER -> R.string.settings_icon_amber
+    LauncherIconColor.BRONZE -> R.string.settings_icon_bronze
+    LauncherIconColor.PURPLE -> R.string.settings_icon_purple
     else -> error("No label for $value")
 }
 

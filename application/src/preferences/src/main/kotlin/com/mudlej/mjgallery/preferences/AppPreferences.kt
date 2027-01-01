@@ -41,6 +41,9 @@ enum class AppPalette {
 }
 
 @Serializable
+enum class LauncherIconColor { ORIGINAL, OGDR_BLUE, AMBER, BRONZE, PURPLE }
+
+@Serializable
 enum class TimelineGridProfile(val maximumColumns: Int) {
     COMPACT(maximumColumns = 5),
     EXPANDED(maximumColumns = 10),
@@ -190,6 +193,7 @@ enum class AppChoice(val key: String, val default: Enum<*>) {
     PINNED_MARKER("pinned_marker", PinnedMarker.PIN),
     ALBUM_COVER_SHAPE("album_cover_shape", AlbumCoverShape.SQUARE),
     ALBUM_COVER_CORNERS("album_cover_corners", AlbumCoverCorners.EXTRA_LARGE),
+    LAUNCHER_ICON("launcher_icon", LauncherIconColor.ORIGINAL),
     ;
 
     val options: List<Enum<*>> get() = default.javaClass.enumConstants!!.toList()

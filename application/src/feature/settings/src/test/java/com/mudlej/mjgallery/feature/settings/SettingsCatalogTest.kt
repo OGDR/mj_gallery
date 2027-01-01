@@ -30,6 +30,7 @@ class SettingsCatalogTest {
             SettingsPage.APPEARANCE to listOf(
                 SettingTarget.THEME,
                 SettingTarget.COLOR_PALETTE,
+                SettingTarget.LAUNCHER_ICON,
                 SettingTarget.NAVIGATION_ANIMATIONS,
             ),
             SettingsPage.BROWSING to listOf(
